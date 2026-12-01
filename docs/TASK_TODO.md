@@ -65,7 +65,7 @@ Source: `docs/RESEARCH/EDITROOM_REVIEW_2026-12.md`.
 - [x] **Voice Isolation** (M) — Apple's `AUSoundIsolation` (macOS 13) over the mic track, rendered once into the project cache; the composition reads the clean file while the switch is on. Inspector toggle and an MCP field. done 2026-12-01
 - [x] **Formats macOS can't open** (M) — MKV, WebM, AVI, MXF… rewrapped to `.mov` (stream copy, then a VideoToolbox transcode) by ffmpeg: a small LGPL build in the app, else Homebrew's. `MediaConverter`, `scripts/build-ffmpeg.sh` (universal, 11 MB), signed in `embed-mcp.sh`. done 2026-12-01
 - [x] **On-device mode, validation** (S) — Apple Foundation Models needs macOS 26, Apple silicon and Apple Intelligence turned on, and has a small context. Check what it can do with our tools before building a backend. Probe and findings in `docs/RESEARCH/LOCAL_MODEL_2026-12.md`. done 2026-12-01
-- [ ] **Headless checks** (M) — `--selftest` (empty project, generated clip, export, checks), `--bench` (preview frames a second), `--format-check` (known color patches through import, preview, thumbnail and export).
+- [ ] **Headless checks** (M) — `--selftest` (empty project, generated clip, export, checks), `--bench` (done 2026-12-01: `scripts/bench.sh` + `cameraman-bench`, preview fps, MP4 and GIF export time and peak memory), `--format-check` (known color patches through import, preview, thumbnail and export).
 
 ## Editroom review follow-ups `added: 2026-12-01`
 

@@ -307,6 +307,13 @@ public actor PreviewEngine {
         }
     }
 
+    /// What the player shows, for headless checks (`cameraman-bench`) that pull frames without a player.
+    public func renderSource() -> (asset: AVAsset, videoComposition: AVVideoComposition?)? {
+        guard let composition else { return nil }
+        nonisolated(unsafe) let asset: AVAsset = composition
+        return (asset, videoCompositionConfig)
+    }
+
     /// Refresh overlays and visual effects without recreating the player
     public func refreshVisuals() async throws {
         try await rebuildVideoComposition()

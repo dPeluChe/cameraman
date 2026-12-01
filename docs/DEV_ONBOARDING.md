@@ -38,6 +38,19 @@ swift test --filter ZoomPlanGeneratorTests  # test específico
 
 ---
 
+### Medir velocidad y memoria (bench)
+
+Antes y después de un cambio de rendimiento, sobre una **copia** de una biblioteca (las exportaciones escriben en
+`renders/` del proyecto):
+
+```bash
+CAMERAMAN_PROJECTS_DIR=/ruta/a/copia ./scripts/bench.sh <projectId> [corridas=3] ["preview export gif"]
+```
+
+Imprime una tabla markdown con la mediana de tiempo, frames por segundo (preview), memoria máxima y memoria al
+final; cada fase corre en su propio proceso. El PR de rendimiento lleva la tabla de antes y la de después. No mide
+la reproducción en la app (seek, player): para eso, Instruments.
+
 ## Arquitectura del proyecto
 
 ```

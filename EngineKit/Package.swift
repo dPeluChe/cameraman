@@ -12,6 +12,7 @@ let package = Package(
         .library(
             name: "EngineKit",
             targets: ["EngineKit"]),
+        .executable(name: "cameraman-bench", targets: ["CameramanBench"]),
     ],
     dependencies: [
         // On-device transcription (CoreML / Apple Neural Engine). Used by
@@ -26,6 +27,10 @@ let package = Package(
                 .product(name: "WhisperKit", package: "WhisperKit"),
             ],
             path: "Sources/EngineKit"),
+        .executableTarget(
+            name: "CameramanBench",
+            dependencies: ["EngineKit"],
+            path: "Sources/CameramanBench"),
         .testTarget(
             name: "EngineKitTests",
             dependencies: ["EngineKit"],
