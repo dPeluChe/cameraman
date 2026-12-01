@@ -32,6 +32,7 @@ extension ExportEngine {
             )
         )
         var intermediateURL: URL?
+        var partialGIF: URL?
         defer { if let intermediateURL { try? fileManager.removeItem(at: intermediateURL) } }
 
         do {
@@ -41,6 +42,7 @@ extension ExportEngine {
             let timestamp = ISO8601DateFormatter().string(from: Date())
             let outputURL = outputDirectory.appendingPathComponent(options.resolvedFilename(fileExtension: "gif", timestamp: timestamp))
             logger.info("Output GIF file: \(outputURL.lastPathComponent)")
+            partialGIF = outputURL
 
             try await checkCancellation(jobId: jobId)
             await updateExportStage(jobId: jobId, stage: .validation, progress: 0.02)
@@ -85,8 +87,10 @@ extension ExportEngine {
             _ = try verifyExportOutput(session, outputURL: videoURL)
 
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .exporting(progress: 1), progress: 0.95)
-            let encoded = await encodeGIFWithFFmpeg(from: videoURL, to: outputURL, loopCount: gifOptions.loopCount, dither: gifOptions.dither)
+            await updateExportStage(jobId: jobId, stage: .writingGIF, progress: 0.95)
+            let encoded = await encodeGIFWithFFmpeg(from: videoURL, to: outputURL, loopCount: gifOptions.loopCount, dither: gifOptions.dither, jobId: jobId)
+            // A cancel stops ffmpeg too; it must not fall through to ImageIO.
+            try await checkCancellation(jobId: jobId)
             if !encoded {
                 try await writeGIF(from: videoURL, to: outputURL, frameRate: frameRate, loopCount: gifOptions.loopCount, jobId: jobId)
             }
@@ -94,6 +98,7 @@ extension ExportEngine {
             await updateExportStage(jobId: jobId, stage: .verification, progress: 0.97)
             let fileSize = (try? fileManager.attributesOfItem(atPath: outputURL.path)[.size] as? UInt64) ?? 0
             guard fileSize > 0 else { throw ExportError.outputFileEmpty }
+            partialGIF = nil
 
             await updateExportStage(jobId: jobId, stage: .cleanup, progress: 0.99)
             let result = ExportResult(outputURL: outputURL, fileSize: fileSize,
@@ -102,6 +107,7 @@ extension ExportEngine {
             await jobQueue.completeJob(jobId: jobId)
             await cleanupExport(jobId: jobId)
         } catch {
+            if let partialGIF { try? fileManager.removeItem(at: partialGIF) }
             let currentStage = exportStages[jobId] ?? .validation
             logExportError(jobId: jobId, error: error, stage: currentStage)
             let jobError = Job.JobError(
@@ -135,20 +141,28 @@ extension ExportEngine {
 
     /// ffmpeg in two passes (one palette for the whole GIF, then the frames): about 100 MB however long the GIF is,
     /// and better colors. False when there is no ffmpeg or it fails; ImageIO then writes it.
-    private func encodeGIFWithFFmpeg(from videoURL: URL, to outputURL: URL, loopCount: Int, dither: Bool) async -> Bool {
+    /// Our `loopCount` counts plays (0 forever, 1 once); ffmpeg's `-loop` counts repeats (0 forever, -1 none).
+    static func ffmpegLoop(_ loopCount: Int) -> Int {
+        if loopCount <= 0 { return 0 }
+        return loopCount == 1 ? -1 : loopCount - 1
+    }
+
+    private func encodeGIFWithFFmpeg(from videoURL: URL, to outputURL: URL, loopCount: Int, dither: Bool, jobId: JobId) async -> Bool {
         guard let ffmpeg = MediaConverter.ffmpeg else { return false }
         let palette = videoURL.deletingPathExtension().appendingPathExtension("png")
         defer { try? fileManager.removeItem(at: palette) }
+        await updateExportStage(jobId: jobId, stage: .writingGIF, progress: 0.95)
         let paletteMade = await MediaConverter.run(ffmpeg, [
             "-i", videoURL.path, "-vf", "palettegen=stats_mode=full", "-frames:v", "1", "-update", "1", palette.path
         ])
         guard paletteMade else { return false }
+        await updateExportStage(jobId: jobId, stage: .writingGIF, progress: 0.96)
         let written = await MediaConverter.run(ffmpeg, [
             "-i", videoURL.path, "-i", palette.path,
             "-lavfi", "paletteuse=dither=\(dither ? "sierra2_4a" : "none")",
-            "-loop", String(loopCount), "-f", "gif", outputURL.path
+            "-loop", String(Self.ffmpegLoop(loopCount)), "-f", "gif", outputURL.path
         ])
-        if !written {
+        if !written && !Task.isCancelled {
             logger.warning("ffmpeg could not write the GIF; using ImageIO")
             try? fileManager.removeItem(at: outputURL)
         }
@@ -176,9 +190,12 @@ extension ExportEngine {
         guard let destination = CGImageDestinationCreateWithURL(outputURL as CFURL, UTType.gif.identifier as CFString, expected, nil) else {
             throw ExportError.exportFailed("Failed to create GIF destination")
         }
-        CGImageDestinationSetProperties(destination, [
-            kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: loopCount]
-        ] as CFDictionary)
+        // Played once: no loop block at all, since viewers read a count of 1 as one more play.
+        if loopCount != 1 {
+            CGImageDestinationSetProperties(destination, [
+                kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: loopCount]
+            ] as CFDictionary)
+        }
 
         let delays = Self.gifDelays(frameRate: frameRate, frames: expected + 1)
         var written = 0
@@ -196,7 +213,7 @@ extension ExportEngine {
             }
             if written % 10 == 0 {
                 let share = min(1, Double(written) / Double(expected))
-                await updateExportStage(jobId: jobId, stage: .exporting(progress: share), progress: 0.95 + share * 0.02)
+                await updateExportStage(jobId: jobId, stage: .writingGIF, progress: 0.95 + share * 0.02)
             }
         }
         if reader.status == .failed {

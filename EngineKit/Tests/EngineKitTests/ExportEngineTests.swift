@@ -110,6 +110,12 @@ final class ExportEngineTests: XCTestCase {
         XCTAssertEqual(ExportEngine.gifDelays(frameRate: 10, frames: 4), [10, 10, 10, 10])
     }
 
+    func testGIFLoopCountMapsToFFmpegRepeats() {
+        XCTAssertEqual(ExportEngine.ffmpegLoop(0), 0, "forever")
+        XCTAssertEqual(ExportEngine.ffmpegLoop(1), -1, "played once: no repeat")
+        XCTAssertEqual(ExportEngine.ffmpegLoop(3), 2)
+    }
+
     func testGIFSizeKeepsTheCanvasShape() {
         XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 1920, canvasHeight: 1080, maxSize: 800).width, 800)
         XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 1920, canvasHeight: 1080, maxSize: 800).height, 450)

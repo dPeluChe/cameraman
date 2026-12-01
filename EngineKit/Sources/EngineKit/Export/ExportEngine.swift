@@ -48,6 +48,7 @@ public actor ExportEngine {
         case exporting(progress: Double)
         case verification
         case loudness
+        case writingGIF
         case cleanup
 
         var description: String {
@@ -60,6 +61,7 @@ public actor ExportEngine {
             case .exporting(let p): return "Exporting video (\(Int(p * 100))%)"
             case .verification: return "Verifying output file"
             case .loudness: return "Bringing the sound to its loudness target"
+            case .writingGIF: return "Writing the GIF"
             case .cleanup: return "Cleaning up temporary files"
             }
         }

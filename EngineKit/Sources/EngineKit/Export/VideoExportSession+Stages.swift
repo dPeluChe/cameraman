@@ -153,13 +153,15 @@ extension ExportEngine {
         // Always assign videoComposition (carries compositor, render size, per-segment instructions).
         exportSession.videoComposition = videoComposition
 
-        // Clip volumes and ducking live in the mix.
-        exportSession.audioMix = AudioMixBuilder.buildAudioMix(
-            compositionResult: compositionResult,
-            muteState: options.audioMuteState,
-            segments: project.timeline.segments,
-            audioAdjustments: project.audioAdjustmentSpecs
-        )
+        // Clip volumes and ducking live in the mix. A GIF's composition has no sound left to mix.
+        if !composition.tracks(withMediaType: .audio).isEmpty {
+            exportSession.audioMix = AudioMixBuilder.buildAudioMix(
+                compositionResult: compositionResult,
+                muteState: options.audioMuteState,
+                segments: project.timeline.segments,
+                audioAdjustments: project.audioAdjustmentSpecs
+            )
+        }
 
         logger.debug("Export session configured successfully")
         return exportSession
