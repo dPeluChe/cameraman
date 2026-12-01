@@ -47,6 +47,7 @@ public actor ExportEngine {
         case exportSessionConfig
         case exporting(progress: Double)
         case verification
+        case loudness
         case cleanup
 
         var description: String {
@@ -58,6 +59,7 @@ public actor ExportEngine {
             case .exportSessionConfig: return "Configuring export session"
             case .exporting(let p): return "Exporting video (\(Int(p * 100))%)"
             case .verification: return "Verifying output file"
+            case .loudness: return "Bringing the sound to its loudness target"
             case .cleanup: return "Cleaning up temporary files"
             }
         }

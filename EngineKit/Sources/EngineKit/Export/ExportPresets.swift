@@ -204,6 +204,8 @@ public struct ExportOptions: Equatable, Sendable {
     public let includeCameramanWatermark: Bool
     /// Whether the timeline's subtitle cues are burned in.
     public let includeSubtitles: Bool
+    /// Integrated loudness to deliver at (LUFS); nil keeps the mix's own level.
+    public let loudnessTarget: Double?
 
     public init(
         burnCaptions: Bool = false,
@@ -217,7 +219,8 @@ public struct ExportOptions: Equatable, Sendable {
         videoMuteState: VideoMuteState? = nil,
         qualityMultiplier: Double = 1.0,
         includeCameramanWatermark: Bool = false,
-        includeSubtitles: Bool = true
+        includeSubtitles: Bool = true,
+        loudnessTarget: Double? = nil
     ) {
         self.burnCaptions = burnCaptions
         self.includeCursorHighlight = includeCursorHighlight
@@ -231,6 +234,7 @@ public struct ExportOptions: Equatable, Sendable {
         self.qualityMultiplier = qualityMultiplier
         self.includeCameramanWatermark = includeCameramanWatermark
         self.includeSubtitles = includeSubtitles
+        self.loudnessTarget = loudnessTarget
     }
 
     public static let `default` = ExportOptions()

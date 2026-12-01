@@ -269,4 +269,18 @@ extension ExportEngine {
             logger.warning("Output file does not exist: \(outputURL.path)")
         }
     }
+
+    /// Second pass over the finished file's sound. Returns the new size, or nil when the file was left as it was.
+    func normalizeLoudness(_ outputURL: URL, to target: Double) async throws -> UInt64? {
+        guard let outcome = try await LoudnessNormalizer.normalize(outputURL, to: target) else {
+            logger.info("Loudness: no change needed for target \(target) LUFS")
+            return nil
+        }
+        let reached = outcome.after.map { String(format: "%.1f LUFS, %.1f dBTP", $0.integratedLUFS, $0.truePeakDB) } ?? "unmeasured"
+        let summary = String(format: "Loudness: %.1f LUFS → %@ (gain %+.1f dB%@)",
+                             outcome.before.integratedLUFS, reached, outcome.gainDB, outcome.limited ? ", limited" : "")
+        logger.info("\(summary, privacy: .public)")
+        let attributes = try? fileManager.attributesOfItem(atPath: outputURL.path)
+        return attributes?[.size] as? UInt64
+    }
 }
