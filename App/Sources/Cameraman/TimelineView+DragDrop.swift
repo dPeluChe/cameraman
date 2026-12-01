@@ -93,9 +93,10 @@ extension TimelineView {
               let projectDir = projectDirectory else { return }
 
         let ext = url.pathExtension.lowercased()
-        let isAudio = ["mp3", "wav", "m4a", "aac", "aiff", "flac"].contains(ext)
+        let isAudio = ["mp3", "wav", "m4a", "aac", "aiff", "flac", "ogg", "opus"].contains(ext)
         let isImage = ["png", "jpg", "jpeg", "heic", "webp", "tiff"].contains(ext)
         let isVideo = ["mp4", "mov", "m4v", "mpg", "mpeg"].contains(ext)
+            || (!isAudio && MediaConverter.extraExtensions.contains(ext))
         guard isAudio || isImage || isVideo else { return }
 
         let fileName = url.lastPathComponent
@@ -107,8 +108,12 @@ extension TimelineView {
 
             let relativePath: String
             do {
-                relativePath = try ProjectLibrary.stageAsset(from: url, intoProjectDirectory: projectDir)
+                relativePath = try await ProjectLibrary.stageMedia(from: url, intoProjectDirectory: projectDir)
             } catch {
+                await MainActor.run {
+                    importNoticeTitle = "Can't import “\(fileName)”"
+                    importNotice = error.localizedDescription
+                }
                 return
             }
             let destURL = projectDir.appendingPathComponent(relativePath)
@@ -156,6 +161,7 @@ extension TimelineView {
         guard size.width < CGFloat(canvas.w), size.height < CGFloat(canvas.h) else { return }
 
         await MainActor.run {
+            importNoticeTitle = "Lower-resolution video"
             importNotice = "“\(fileName)” is \(Int(size.width))×\(Int(size.height)) and the project canvas is \(canvas.w)×\(canvas.h). Fullscreen it may look soft — as a smaller PiP it will look sharp."
         }
     }

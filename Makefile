@@ -1,4 +1,4 @@
-.PHONY: help build build-arm dmg release verify clean clean-build clean-dist open-dist
+.PHONY: help build build-arm dmg release verify ffmpeg clean clean-build clean-dist open-dist
 
 XCODE_PROJECT := CameramanApp/CameramanApp.xcodeproj
 SCHEME        := CameramanApp
@@ -9,7 +9,10 @@ APP_BIN       := $(DERIVED)/Build/Products/$(CONFIG)/CameramanApp.app/Contents/M
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-build: ## Universal Release build (arm64 + x86_64) for distribution
+ffmpeg: ## Build the bundled LGPL ffmpeg (Vendor/ffmpeg/ffmpeg) if it is missing
+	@test -x Vendor/ffmpeg/ffmpeg || ./scripts/build-ffmpeg.sh
+
+build: ffmpeg ## Universal Release build (arm64 + x86_64) for distribution
 	xcodebuild -project $(XCODE_PROJECT) -scheme $(SCHEME) -configuration $(CONFIG) -destination 'generic/platform=macOS' -derivedDataPath $(DERIVED) ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" clean build
 
 build-arm: ## Native arm64-only Release build (faster, dev only)

@@ -308,7 +308,8 @@ final class MCPTools {
     /// actually render (mirrors the app's import).
     func stageAsset(_ sourcePath: String, projectId: UUID) async throws -> String {
         let dir = try await ProjectLibrary.shared.getProjectDirectory(projectId: projectId)
-        return try ProjectLibrary.stageAsset(from: URL(fileURLWithPath: sourcePath), intoProjectDirectory: dir)
+        // Video and audio macOS can't open come in converted (MediaConverter); the rest is copied.
+        return try await ProjectLibrary.stageMedia(from: URL(fileURLWithPath: sourcePath), intoProjectDirectory: dir)
     }
 
     /// For tools that write through another engine (overlays, metadata) instead of

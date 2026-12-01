@@ -52,3 +52,19 @@ else
     codesign --force --options runtime --timestamp --sign "$IDENTITY" "$DEST"
 fi
 echo "Embedded MCP server at $DEST"
+
+# The LGPL ffmpeg that opens formats macOS can't (scripts/build-ffmpeg.sh). Optional in Debug: without it the
+# app falls back to a Homebrew ffmpeg. Signed like the MCP helper.
+FFMPEG_SRC="$SRCROOT/../Vendor/ffmpeg/ffmpeg"
+if [ -x "$FFMPEG_SRC" ]; then
+    cp -f "$FFMPEG_SRC" "$HELPERS_DIR/ffmpeg"
+    if [ "$IDENTITY" = "-" ]; then
+        codesign --force --options runtime --timestamp=none --sign - "$HELPERS_DIR/ffmpeg"
+    else
+        codesign --force --options runtime --timestamp --sign "$IDENTITY" "$HELPERS_DIR/ffmpeg"
+    fi
+    echo "Embedded ffmpeg at $HELPERS_DIR/ffmpeg"
+elif [ "${CONFIGURATION:-Debug}" = "Release" ]; then
+    echo "error: Vendor/ffmpeg/ffmpeg is missing; run make ffmpeg"
+    exit 1
+fi
