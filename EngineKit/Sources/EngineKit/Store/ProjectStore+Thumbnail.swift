@@ -54,7 +54,7 @@ extension ProjectStore {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 320, height: 180)
-        guard let image = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image,
+        guard let image = try? await FrameGrab.image(generator, at: CMTime(seconds: time, preferredTimescale: 600)),
               let destination = CGImageDestinationCreateWithURL(output as CFURL, "public.jpeg" as CFString, 1, nil) else {
             LogWarning(.projectStore, "No thumbnail from \(video.lastPathComponent)")
             return false

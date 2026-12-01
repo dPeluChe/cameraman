@@ -35,7 +35,7 @@ public struct VideoContentShape: Equatable, Sendable {
             let span = range ?? 0...duration.seconds
             let seconds = span.lowerBound + (span.upperBound - span.lowerBound) * (Double(sample) + 0.5) / Double(samples)
             let time = CMTime(seconds: seconds, preferredTimescale: 600)
-            guard let image = try? await generator.image(at: time).image,
+            guard let image = try? await FrameGrab.image(generator, at: time),
                   let opaque = opaqueBounds(of: image) else { continue }
             bounds = bounds?.union(opaque) ?? opaque
         }
