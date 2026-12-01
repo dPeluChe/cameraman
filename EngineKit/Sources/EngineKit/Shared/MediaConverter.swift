@@ -14,10 +14,12 @@ public enum MediaConverter {
     }
 
     /// `CAMERAMAN_FFMPEG` (checks), the app's own build (Contents/Helpers/ffmpeg), else one from Homebrew.
+    /// `cameraman-mcp` lives in Contents/Helpers itself, so ffmpeg is also looked for next to the executable.
     public static var ffmpeg: URL? {
         let bundled = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ffmpeg").path
+        let sibling = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("ffmpeg").path
         let override = ProcessInfo.processInfo.environment["CAMERAMAN_FFMPEG"]
-        return ([override].compactMap { $0 } + [bundled, "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"])
+        return ([override, bundled, sibling].compactMap { $0 } + ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"])
             .first { FileManager.default.isExecutableFile(atPath: $0) }
             .map(URL.init(fileURLWithPath:))
     }
@@ -56,7 +58,6 @@ public enum MediaConverter {
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
         guard reader.canAdd(output) else { return false }
         reader.add(output)
-        reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: 1, preferredTimescale: 600))
         guard reader.startReading() else { return false }
         defer { reader.cancelReading() }
         return output.copyNextSampleBuffer() != nil && reader.status != .failed
@@ -71,6 +72,7 @@ public enum MediaConverter {
             input + ["-c", "copy", "-tag:v", "hvc1"],
             input + ["-c", "copy"],
             // The picture copies but the sound doesn't play (Vorbis, Opus, DTS): AAC.
+            input + ["-c:v", "copy", "-tag:v", "hvc1", "-c:a", "aac", "-b:a", "256k"],
             input + ["-c:v", "copy", "-c:a", "aac", "-b:a", "256k"],
             // Neither: the hardware encoder. 8-bit 4:2:0 so every Mac decodes it.
             input + ["-c:v", "h264_videotoolbox", "-q:v", "70", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k"]
@@ -94,10 +96,16 @@ public enum MediaConverter {
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 process.terminationHandler = { continuation.resume(returning: $0.terminationStatus == 0) }
-                do { try process.run() } catch { continuation.resume(returning: false) }
+                do {
+                    try Task.checkCancellation()
+                    try process.run()
+                } catch {
+                    continuation.resume(returning: false)
+                }
             }
         } onCancel: {
-            process.terminate()
+            // terminate() on a process that never launched raises an Objective-C exception.
+            if process.isRunning { process.terminate() }
         }
     }
 }

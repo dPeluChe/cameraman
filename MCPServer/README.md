@@ -15,15 +15,17 @@ logic the app uses.
 |------|-------|
 | **Inspect** | `list_projects` (optional `query`), `get_project` (includes overlays and per-clip adjustments) |
 | **Create / record** | `create_empty_project`, `start_recording`, `stop_recording` |
-| **Clips** | `add_clip` (image/video/audio/color), `split_clip`, `delete_clip`, `edit_clip` (move/retime/trim/mute), `delete_range` |
+| **Clips** | `add_clip` (image/video/audio/color; MKV, WebM, AVI, MXF, Ogg… are converted to `.mov` on the way in), `split_clip`, `delete_clip`, `edit_clip` (move/retime/trim/mute, `camera` on a recording clip), `delete_range` |
 | **Tracks** | `add_track`, `remove_track`, `move_video_track`, `set_track` (muted/volume/locked) |
 | **Effects** | `add_adjustment`, `update_adjustment`, `remove_adjustment`, `clear_adjustments` |
 | **Overlays** | `add_overlay` (arrow/rect/line/text), `update_overlay`, `delete_overlay` |
+| **Motion & music** | `add_motion`, `update_motion` (animated titles, charts), `add_music`, `update_music` (generated or your own `file`) |
+| **Look** | `preview_frame` (a rendered frame as an image) |
 | **Canvas** | `set_canvas_layout`, `set_background` |
-| **Manage** | `duplicate_project`, `update_project` (name/tags), `merge_projects`, `export_bundle`, `import_bundle` |
+| **Manage** | `duplicate_project`, `update_project` (name, tags, `voiceIsolation`), `delete_project`, `merge_projects`, `export_bundle`, `import_bundle` |
 | **AI (local)** | `suggest_silence_edits`, `suggest_chapters` |
-| **Export** | `export_project`, `get_job_status` (by `jobId`, or `projectId` to list), `cancel_job` |
-| **Transcribe** | `transcribe_project`, `get_captions` |
+| **Export** | `export_project` (`loudness`: web/podcast/broadcast, `includeSubtitles`), `get_job_status` (by `jobId`, or `projectId` to list), `cancel_job` |
+| **Transcribe** | `transcribe_project`, `get_captions`, `add_subtitles` |
 
 > **Export & transcription are async.** `export_project` / `transcribe_project`
 > return a `jobId` immediately; poll `get_job_status` until `status` is `success`.

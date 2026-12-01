@@ -36,8 +36,36 @@ public enum VoiceIsolation {
         let destination = directory.appendingPathComponent(clean)
         if FileManager.default.fileExists(atPath: destination.path) { return clean }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try await render(directory.appendingPathComponent(source), to: destination, progress: progress)
+        // The editor's button and MCP can ask at once: the second waits for the first render.
+        let job = InFlight.shared.task(for: destination.path) {
+            try await render(directory.appendingPathComponent(source), to: destination, progress: progress)
+        }
+        try await job.value
         return clean
+    }
+
+    private final class InFlight: @unchecked Sendable {
+        static let shared = InFlight()
+        private let lock = NSLock()
+        private var tasks: [String: Task<Void, Error>] = [:]
+
+        func task(for key: String, _ work: @escaping @Sendable () async throws -> Void) -> Task<Void, Error> {
+            lock.lock()
+            defer { lock.unlock() }
+            if let running = tasks[key] { return running }
+            let task = Task {
+                defer { self.finish(key) }
+                try await work()
+            }
+            tasks[key] = task
+            return task
+        }
+
+        private func finish(_ key: String) {
+            lock.lock()
+            tasks[key] = nil
+            lock.unlock()
+        }
     }
 
     /// Renders `source` through voice isolation into an AAC file at `destination`, in time with the source.
@@ -45,12 +73,19 @@ public enum VoiceIsolation {
                               progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("cameraman-voice-\(UUID().uuidString).caf")
-        defer { try? FileManager.default.removeItem(at: scratch) }
+        // Written beside the destination and moved in when complete: a half-written file would pass for a finished one.
+        let partial = destination.deletingLastPathComponent().appendingPathComponent(".partial-\(UUID().uuidString).m4a")
+        defer {
+            try? FileManager.default.removeItem(at: scratch)
+            try? FileManager.default.removeItem(at: partial)
+        }
         try await Task.detached(priority: .utility) {
             let frames = try isolate(source, into: scratch) { progress(0.85 * $0) }
             try Task.checkCancellation()
             let lag = try measureLag(original: source, processed: scratch)
-            try write(scratch, skipping: lag, frames: frames, to: destination)
+            try write(scratch, skipping: lag, frames: frames, to: partial)
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.moveItem(at: partial, to: destination)
             progress(1)
         }.value
     }
@@ -128,6 +163,9 @@ public enum VoiceIsolation {
             for i in 0..<n { score += a[i] * b[i + lag] }
             if score > bestScore { bestScore = score; best = lag }
         }
+        // Silence or flat noise lines up anywhere; without a clear match, shifting would only add an error.
+        let energy = (a.reduce(0) { $0 + $1 * $1 } * b.reduce(0) { $0 + $1 * $1 }).squareRoot()
+        guard energy > 0, bestScore / energy > 0.3 else { return 0 }
         return AVAudioFramePosition(best * step)
     }
 
@@ -143,6 +181,7 @@ public enum VoiceIsolation {
         var done = false
         converter.convert(to: out, error: &error) { _, status in
             if done { status.pointee = .endOfStream; return nil }
+            chunk.frameLength = 0
             do { try file.read(into: chunk) } catch { done = true }
             if chunk.frameLength == 0 { done = true; status.pointee = .endOfStream; return nil }
             status.pointee = .haveData
