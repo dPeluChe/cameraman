@@ -33,6 +33,11 @@ final class ExportViewModel: ObservableObject {
     @Published var includeCameramanWatermark: Bool = true
     /// Starts as the timeline shows them: hidden subtitles stay out.
     @Published var includeSubtitles: Bool
+    /// Remembered across exports: a channel's delivery level rarely changes.
+    @Published var loudnessTarget: LoudnessTarget? = UserDefaults.standard.string(forKey: "export.loudnessTarget")
+        .flatMap(LoudnessTarget.init(rawValue:)) {
+        didSet { UserDefaults.standard.set(loudnessTarget?.rawValue, forKey: "export.loudnessTarget") }
+    }
 
     // GIF-specific options
     @Published var gifFrameRate: Int = 15
@@ -270,7 +275,8 @@ final class ExportViewModel: ObservableObject {
                     ),
                     qualityMultiplier: qualityMultiplier,
                     includeCameramanWatermark: includeCameramanWatermark,
-                    includeSubtitles: includeSubtitles
+                    includeSubtitles: includeSubtitles,
+                    loudnessTarget: isGIFPreset ? nil : loudnessTarget?.lufs
                 )
             )
 

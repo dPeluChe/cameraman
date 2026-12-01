@@ -276,6 +276,7 @@ extension MCPTools {
                                       presetIds),
                     "burnCaptions": bool("Burn the legacy project captions into the video (default false; ignored for GIF). Timeline subtitles are separate: see includeSubtitles"),
                     "includeSubtitles": bool("Burn the timeline's subtitles into the video (default true; ignored for GIF)"),
+                    "loudness": strEnum("Deliver the sound at a loudness target, peaks held under -1 dBTP: web -14 LUFS (YouTube), podcast -16, broadcast -23. Default: as mixed", LoudnessTarget.allCases.map(\.rawValue)),
                     "filename": str("Optional output filename")
                  ],
                  required: ["projectId"]),

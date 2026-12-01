@@ -36,6 +36,13 @@ extension MCPTools {
         let burnCaptions = args.optBool("burnCaptions") ?? false
         let includeSubtitles = args.optBool("includeSubtitles") ?? true
         let filename = args.optStr("filename")
+        var loudness: LoudnessTarget?
+        if let name = args.optStr("loudness") {
+            guard let target = LoudnessTarget(rawValue: name) else {
+                throw MCPToolError("Unknown loudness '\(name)'. Valid: \(LoudnessTarget.allCases.map(\.rawValue).joined(separator: ", "))")
+            }
+            loudness = target
+        }
 
         let engine = try await ProjectLibrary.shared.getExportEngine()
         let jobId: JobId
@@ -47,7 +54,8 @@ extension MCPTools {
         } else {
             jobId = try await engine.export(
                 projectId: projectId, preset: preset,
-                options: ExportOptions(burnCaptions: burnCaptions, outputFilename: filename, includeSubtitles: includeSubtitles)
+                options: ExportOptions(burnCaptions: burnCaptions, outputFilename: filename, includeSubtitles: includeSubtitles,
+                                       loudnessTarget: loudness?.lufs)
             )
         }
         return try startedJob(jobId,

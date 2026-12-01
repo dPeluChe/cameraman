@@ -61,7 +61,7 @@ Screenshots, scrolling capture, OCR copy-text, 3D zoom angles, AI-generated asse
 
 Source: `docs/RESEARCH/EDITROOM_REVIEW_2026-12.md`.
 
-- [ ] **Loudness target on export** (M) — integrated LUFS (BS.1770) of the export, a gain to the target (-14 web, -16 podcast, -23 broadcast) and a true-peak limiter at -1 dBTP, as a second pass over the exported file's sound (video copied, not re-encoded). Export sheet and `export_project`.
+- [x] **Loudness target on export** (M) `done 2026-12-01` — integrated LUFS (BS.1770) of the export, a gain to the target (-14 web, -16 podcast, -23 broadcast) and a true-peak limiter at -1 dBTP, as a second pass over the exported file's sound (video copied, not re-encoded). Export sheet and `export_project`.
 - [ ] **Voice Isolation** (M) — Apple's `AUSoundIsolation` (macOS 13) over the mic track, rendered once into the project cache; the composition reads the clean file while the switch is on. Inspector toggle and an MCP field.
 - [ ] **Formats macOS can't open** (M) — MKV, WebM, AVI, MXF… rewrapped to `.mov` (stream copy, then a VideoToolbox transcode) by ffmpeg: a small LGPL build in the app, else Homebrew's. Build script, signing with a secure timestamp, and the Intel slice of our universal build to decide.
 - [ ] **On-device mode, validation** (S) — Apple Foundation Models needs macOS 26, Apple silicon and Apple Intelligence turned on, and has a small context. Check what it can do with our tools before building a backend.

@@ -97,7 +97,11 @@ extension ExportEngine {
             // Stage 7: Verify output
             try await checkCancellation(jobId: jobId)
             await updateExportStage(jobId: jobId, stage: .verification, progress: 0.97)
-            let fileSize = try verifyExportOutput(exportSession, outputURL: outputURL)
+            var fileSize = try verifyExportOutput(exportSession, outputURL: outputURL)
+            if let target = options.loudnessTarget {
+                await updateExportStage(jobId: jobId, stage: .loudness, progress: 0.98)
+                fileSize = try await normalizeLoudness(outputURL, to: target) ?? fileSize
+            }
 
             // Stage 8: Cleanup
             await updateExportStage(jobId: jobId, stage: .cleanup, progress: 0.99)

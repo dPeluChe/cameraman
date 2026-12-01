@@ -168,6 +168,17 @@ struct ExportView: View {
 
             Divider()
 
+            if !viewModel.isGIFPreset {
+                Picker("Loudness", selection: $viewModel.loudnessTarget) {
+                    Text("As mixed").tag(LoudnessTarget?.none)
+                    ForEach(LoudnessTarget.allCases, id: \.self) { target in
+                        Text(target.label).tag(LoudnessTarget?.some(target))
+                    }
+                }
+                .help("Sets the whole video's sound to this level, with peaks held under −1 dBTP")
+                Divider()
+            }
+
             if viewModel.offersSubtitles {
                 Toggle("Include subtitles", isOn: $viewModel.includeSubtitles)
                     .toggleStyle(.checkbox)
