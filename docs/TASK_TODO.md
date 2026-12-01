@@ -1,6 +1,6 @@
 # Task Backlog
 
-> Updated: 2026-10-04
+> Updated: 2026-12-01
 > Only unfinished work. Completed work lives in `TASK_COMPLETED/`.
 > Ordered by impact and proximity to release, not chronology.
 
@@ -56,6 +56,32 @@ Screenshots, scrolling capture, OCR copy-text, 3D zoom angles, AI-generated asse
 - **Direct Visual Editing (Priority 0, below)** is flagged as the primary UX direction, but only its baseline shipped (overlay select/move/scale/rotate/snap). The rest is large. Proposal: keep it out of the 0.7.x series and treat it as the theme for 0.8.
 
 ---
+
+## 0.8 additions from the Editroom review `added: 2026-12-01`
+
+Source: `docs/RESEARCH/EDITROOM_REVIEW_2026-12.md`.
+
+- [ ] **Loudness target on export** (M) — integrated LUFS (BS.1770) of the export, a gain to the target (-14 web, -16 podcast, -23 broadcast) and a true-peak limiter at -1 dBTP, as a second pass over the exported file's sound (video copied, not re-encoded). Export sheet and `export_project`.
+- [ ] **Voice Isolation** (M) — Apple's `AUSoundIsolation` (macOS 13) over the mic track, rendered once into the project cache; the composition reads the clean file while the switch is on. Inspector toggle and an MCP field.
+- [ ] **Formats macOS can't open** (M) — MKV, WebM, AVI, MXF… rewrapped to `.mov` (stream copy, then a VideoToolbox transcode) by ffmpeg: a small LGPL build in the app, else Homebrew's. Build script, signing with a secure timestamp, and the Intel slice of our universal build to decide.
+- [ ] **On-device mode, validation** (S) — Apple Foundation Models needs macOS 26, Apple silicon and Apple Intelligence turned on, and has a small context. Check what it can do with our tools before building a backend.
+- [ ] **Headless checks** (M) — `--selftest` (empty project, generated clip, export, checks), `--bench` (preview frames a second), `--format-check` (known color patches through import, preview, thumbnail and export).
+
+## Editroom review follow-ups `added: 2026-12-01`
+
+- [ ] **Agent edits on a hidden draft (proposal)** — the agent edits a copy of the project; the editor stays usable, and at the end its edits land as one undo step. Cost to weigh before building: a second `Project` in memory, renders (motion, music, previews) done for the draft, a merge when the user edited meanwhile, and the replay time. Our freeze is cheaper; measure both on a long project first.
+- [ ] **Connect an agent in one click** — a `.mcpb` extension for Claude Desktop, the `[mcp_servers]` section in `~/.codex/config.toml`, `claude mcp add`; a stdio bridge that answers the handshake while the app is closed and opens it on the first tool call.
+- [ ] **Contact sheet tool** — one JPEG grid of frames from a clip, each with its time, so an agent sees a recording cheaply.
+- [ ] **Agent cursors on the timeline** — the agent's name on a cursor that waits where it last worked.
+- [ ] **Perf: shared `CIContext`** — one Metal context per color mode, `cacheIntermediates: false`, shared by every `MaskedVideoCompositor` (audit item 10).
+- [ ] **Perf: audio and video fingerprints** — an audio-only edit builds no video composition and does not swap `videoComposition` on a playing item.
+- [ ] **Perf: background work waits while playing** — thumbnails, proxies and transcription pause during playback; long `AVAssetReader` loops on their own threads, off the cooperative pool.
+- [ ] **Perf: stall guard for frame reads** — `AVAssetImageGenerator` can hang in CoreMedia (Editroom issue #28); thumbnails through `AVAssetReader` with a timeout.
+- [ ] **Perf: scrub cache** — decoded frames (12/s, HEIC, memory-mapped) for instant scrubbing of long-GOP 4K screen recordings.
+- [ ] **FCPXML export** — the timeline for Final Cut Pro and DaVinci Resolve.
+- [ ] **Search inside clips** — by what was said (transcripts exist) and by what is shown (Vision labels).
+- [ ] **Release in two scripts** — `release.sh` (archive, sign nested binaries with a timestamp, notarize, staple, DMG, built outside synced folders) and `publish.sh` (GitHub Release and the update feed).
+- [ ] **Design mocks first** — an HTML mock in `docs/DESIGN/` with its screenshot before a UI redesign.
 
 ## Timeline review findings `added: 2026-10-05`
 
