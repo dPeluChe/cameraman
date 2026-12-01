@@ -74,6 +74,7 @@ extension LoudnessNormalizer {
         switch url.pathExtension.lowercased() {
         case "mov": return .mov
         case "m4v": return .m4v
+        case "m4a": return .m4a
         default: return .mp4
         }
     }
