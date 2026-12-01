@@ -69,6 +69,7 @@ Source: `docs/RESEARCH/EDITROOM_REVIEW_2026-12.md`.
 
 ## Editroom review follow-ups `added: 2026-12-01`
 
+- [ ] **Third-party notices before 0.8** (S) — the app ships ffmpeg (LGPL 2.1+) in `Contents/Helpers`: add a Credits.rtf (standard About panel) naming it, its license and where its source and build options are (`Vendor/ffmpeg/README.md`, `scripts/build-ffmpeg.sh`), with WhisperKit and the other packages.
 - [ ] **On-device assistant backend** (M) — a Local `AgentBackend` on Apple Foundation Models, shown only where `SystemLanguageModel` is available (Apple silicon, macOS 26, Apple Intelligence on), with about ten high-level tools that do the timing in code (remove silences, add music, subtitles, loudness, voice isolation, trim, delete a named range, export). The model picks tools well but can't reason over transcript timestamps. See `docs/RESEARCH/LOCAL_MODEL_2026-12.md`.
 - [ ] **Agent edits on a hidden draft (proposal)** — the agent edits a copy of the project; the editor stays usable, and at the end its edits land as one undo step. Cost to weigh before building: a second `Project` in memory, renders (motion, music, previews) done for the draft, a merge when the user edited meanwhile, and the replay time. Our freeze is cheaper; measure both on a long project first.
 - [ ] **Connect an agent in one click** — a `.mcpb` extension for Claude Desktop, the `[mcp_servers]` section in `~/.codex/config.toml`, `claude mcp add`; a stdio bridge that answers the handshake while the app is closed and opens it on the first tool call.
