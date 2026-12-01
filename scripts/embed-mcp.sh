@@ -64,6 +64,13 @@ if [ -x "$FFMPEG_SRC" ]; then
         codesign --force --options runtime --timestamp --sign "$IDENTITY" "$HELPERS_DIR/ffmpeg"
     fi
     echo "Embedded ffmpeg at $HELPERS_DIR/ffmpeg"
+    # LGPL: the app must name the ffmpeg it ships. Credits.rtf feeds the About panel and the Settings link.
+    CREDITS="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Credits.rtf"
+    FFMPEG_VERSION="$(cat "$SRCROOT/../Vendor/ffmpeg/VERSION")"
+    if ! grep -q "FFmpeg $FFMPEG_VERSION" "$CREDITS" 2>/dev/null; then
+        echo "error: Credits.rtf does not name FFmpeg $FFMPEG_VERSION (CameramanApp/CameramanApp/Credits.rtf)"
+        exit 1
+    fi
 elif [ "${CONFIGURATION:-Debug}" = "Release" ]; then
     echo "error: Vendor/ffmpeg/ffmpeg is missing; run make ffmpeg"
     exit 1
