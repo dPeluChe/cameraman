@@ -13,7 +13,9 @@ import ImageIO
 import UniformTypeIdentifiers
 
 extension ExportEngine {
-    /// Perform the actual GIF export work
+    /// A GIF goes through the video export first, at the GIF's size and frame rate, so it has everything the video
+    /// has (camera, layout, zoom, overlays, subtitles, watermark). Its frames are then added to the GIF one at a
+    /// time, so memory stays flat however long it is.
     func performGIFExport(
         jobId: JobId,
         projectId: ProjectId,
@@ -22,188 +24,86 @@ extension ExportEngine {
         options: ExportOptions
     ) async {
         let startTime = Date()
-        logger.debug("Starting GIF export performance for job: \(jobId.uuidString)")
+        let primarySources = project.primarySources ?? Project.Sources(
+            screen: Project.Sources.MediaTrack(
+                path: "",
+                fps: 60,
+                size: Project.Sources.Size(w: project.canvas.format.w, h: project.canvas.format.h)
+            )
+        )
+        var intermediateURL: URL?
+        defer { if let intermediateURL { try? fileManager.removeItem(at: intermediateURL) } }
 
         do {
             let projectDirectory = try await projectStore.projectDirectoryURL(for: projectId)
             let outputDirectory = projectDirectory.appendingPathComponent("renders", isDirectory: true)
-
-            // Create renders directory if it doesn't exist
             try fileManager.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-            logger.debug("Created renders directory: \(outputDirectory.path)")
-
-            // Generate output filename with timestamp
             let timestamp = ISO8601DateFormatter().string(from: Date())
-            let outputFilename = options.resolvedFilename(fileExtension: "gif", timestamp: timestamp)
-            let outputURL = outputDirectory.appendingPathComponent(outputFilename)
+            let outputURL = outputDirectory.appendingPathComponent(options.resolvedFilename(fileExtension: "gif", timestamp: timestamp))
+            logger.info("Output GIF file: \(outputURL.lastPathComponent)")
 
-            logger.info("Output GIF file: \(outputFilename)")
-
-            // Stage 1: Validation
             try await checkCancellation(jobId: jobId)
             await updateExportStage(jobId: jobId, stage: .validation, progress: 0.02)
-            logger.debug("Validating project for GIF export")
-            
-            // Validate total duration for GIF export (warn if > 30 seconds)
-            let totalDuration = project.timeline.duration
-            if totalDuration > 30.0 {
-                logger.warning("GIF export duration (\(totalDuration)s) exceeds recommended maximum of 30s. File may be very large.")
+            if project.timeline.duration > 30.0 {
+                logger.warning("GIF export duration (\(project.timeline.duration)s) exceeds recommended maximum of 30s. File may be very large.")
             }
 
-            // Stage 2: Composition Building (was Asset Loading)
             try await checkCancellation(jobId: jobId)
             await updateExportStage(jobId: jobId, stage: .compositionBuilding, progress: 0.1)
-            let primaryClips = project.timeline.primaryTrack?.clips ?? []
-            logger.debug("Building composition from \(primaryClips.count) primary clips")
-
-            let composition = AVMutableComposition()
-            guard let videoTrack = composition.addMutableTrack(
-                withMediaType: .video,
-                preferredTrackID: kCMPersistentTrackID_Invalid
-            ) else {
-                throw ExportError.compositionFailed("Failed to create video track")
+            let compositionResult = try await buildExportComposition(project: project, projectDirectory: projectDirectory, jobId: jobId)
+            // A GIF has no sound; mixing it would cost the export as much as the picture.
+            for track in compositionResult.composition.tracks(withMediaType: .audio) {
+                compositionResult.composition.removeTrack(track)
             }
 
-            var currentTime = CMTime.zero
-            var assetCache: [String: AVAsset] = [:]
-
-            // Apply clips (trims, cuts, speed) — only recording clips for GIF
-            for clip in primaryClips {
-                try await checkCancellation(jobId: jobId)
-
-                guard case .recording(let ref) = clip.content else {
-                    // Skip non-recording clips in GIF export (insert gap)
-                    let gapDuration = CMTime(seconds: clip.duration, preferredTimescale: 600)
-                    currentTime = CMTimeAdd(currentTime, gapDuration)
-                    continue
-                }
-
-                guard let sources = resolveSources(for: ref.takeId, in: project) else {
-                    logger.warning("Could not resolve sources for clip \(clip.id), skipping")
-                    continue
-                }
-
-                let sourcePath = sources.screen.path
-                let asset: AVAsset
-
-                if let cached = assetCache[sourcePath] {
-                    asset = cached
-                } else {
-                    let assetURL = projectDirectory.appendingPathComponent(sourcePath)
-                    asset = AVAsset(url: assetURL)
-                    assetCache[sourcePath] = asset
-                }
-
-                let videoAssetTracks = try await asset.loadTracks(withMediaType: .video)
-                guard let sourceVideoTrack = videoAssetTracks.first else {
-                    logger.warning("No video track found in source asset for clip \(clip.id), skipping")
-                    continue
-                }
-
-                let start = CMTime(seconds: ref.sourceIn, preferredTimescale: 600)
-                let duration = CMTime(seconds: ref.sourceOut - ref.sourceIn, preferredTimescale: 600)
-                let timeRange = CMTimeRange(start: start, duration: duration)
-
-                try videoTrack.insertTimeRange(timeRange, of: sourceVideoTrack, at: currentTime)
-
-                // Handle speed changes
-                if clip.speed != 1.0 {
-                    let insertedRange = CMTimeRange(start: currentTime, duration: duration)
-                    let scaledDuration = CMTimeMultiplyByFloat64(duration, multiplier: 1.0 / clip.speed)
-                    videoTrack.scaleTimeRange(insertedRange, toDuration: scaledDuration)
-                    currentTime = CMTimeAdd(currentTime, scaledDuration)
-                } else {
-                    currentTime = CMTimeAdd(currentTime, duration)
-                }
-            }
-
-            // Get GIF export options
             let gifOptions = options.gifOptions ?? .default
-            logger.debug("GIF options - quality: \(gifOptions.quality), loopCount: \(gifOptions.loopCount)")
+            let frameRate = gifOptions.frameRate ?? preset.output.fps
+            let size = Self.gifSize(canvasWidth: project.canvas.format.w, canvasHeight: project.canvas.format.h,
+                                    maxSize: gifOptions.maxSize ?? preset.output.width)
+            let videoPreset = ExportPreset(
+                id: "gif_source",
+                name: "GIF source",
+                output: .init(width: size.width, height: size.height, fps: frameRate, codec: "h264", bitrateMbps: 0, audioBitrateKbps: 0),
+                options: .init(burnCaptions: preset.options.burnCaptions, includeCursorHighlight: false)
+            )
 
-            // Stage 3: Extract frames from composition
             try await checkCancellation(jobId: jobId)
             await updateExportStage(jobId: jobId, stage: .videoCompositionSetup, progress: 0.2)
-            logger.debug("Extracting frames for GIF")
-
-            // Calculate frame rate
-            let frameRate: Int = gifOptions.frameRate ?? preset.output.fps
-            
-            // Extract frames from video
-            var frames = try await extractFramesFromVideo(
-                asset: composition,
-                duration: currentTime.seconds,
-                frameRate: frameRate,
-                maxSize: gifOptions.maxSize ?? preset.output.width,
-                progress: { [weak self] progress in
-                    guard let self else { return }
-                    await self.updateExportStage(jobId: jobId, stage: .compositionBuilding, progress: 0.2 + progress * 0.4)
-                }
+            let videoComposition = try await buildExportVideoComposition(
+                project: project, preset: videoPreset, options: options, compositionResult: compositionResult,
+                primarySources: primarySources, projectDirectory: projectDirectory
+            )
+            let videoURL = outputDirectory.appendingPathComponent(".gif-source-\(UUID().uuidString).mp4")
+            intermediateURL = videoURL
+            let session = try await configureExportSession(
+                composition: compositionResult.composition, videoComposition: videoComposition, outputURL: videoURL,
+                preset: videoPreset, project: project, projectId: projectId, compositionResult: compositionResult, options: options
             )
 
-            if options.includeCameramanWatermark {
-                frames = await applyCameramanWatermark(to: frames)
+            try await checkCancellation(jobId: jobId)
+            await runExportSession(session, jobId: jobId)
+            _ = try verifyExportOutput(session, outputURL: videoURL)
+
+            try await checkCancellation(jobId: jobId)
+            await updateExportStage(jobId: jobId, stage: .exporting(progress: 1), progress: 0.95)
+            let encoded = await encodeGIFWithFFmpeg(from: videoURL, to: outputURL, loopCount: gifOptions.loopCount, dither: gifOptions.dither)
+            if !encoded {
+                try await writeGIF(from: videoURL, to: outputURL, frameRate: frameRate, loopCount: gifOptions.loopCount, jobId: jobId)
             }
 
-            logger.debug("Extracted \(frames.count) frames")
-
-            // Stage 4: Encode GIF
-            try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .exporting(progress: 0.0), progress: 0.6)
-            logger.debug("Encoding GIF")
-
-            try await encodeGIFFromFrames(
-                frames: frames,
-                outputURL: outputURL,
-                frameRate: frameRate,
-                gifOptions: gifOptions,
-                progress: { [weak self] progress in
-                    guard let self else { return }
-                    await self.updateExportStage(jobId: jobId, stage: .exporting(progress: progress), progress: 0.6 + progress * 0.35)
-                }
-            )
-
-            logger.debug("GIF encoding completed")
-
-            // Stage 5: Verify output
-            try await checkCancellation(jobId: jobId)
             await updateExportStage(jobId: jobId, stage: .verification, progress: 0.97)
-            
-            // Verify output file exists and has content
-            let attributes = try? fileManager.attributesOfItem(atPath: outputURL.path)
-            let fileSize = attributes?[.size] as? UInt64 ?? 0
+            let fileSize = (try? fileManager.attributesOfItem(atPath: outputURL.path)[.size] as? UInt64) ?? 0
+            guard fileSize > 0 else { throw ExportError.outputFileEmpty }
 
-            guard fileSize > 0 else {
-                throw ExportError.outputFileEmpty
-            }
-
-            logger.info("Output GIF file verified: \(fileSize) bytes")
-
-            // Stage 6: Cleanup
             await updateExportStage(jobId: jobId, stage: .cleanup, progress: 0.99)
-            
-            // Create export result
-            let result = ExportResult(
-                outputURL: outputURL,
-                fileSize: fileSize,
-                duration: totalDuration,
-                preset: preset
-            )
-
-            // Calculate total export time
-            let totalTime = Date().timeIntervalSince(startTime)
-            logExportSummary(jobId: jobId, result: result, duration: totalTime)
-
-            // Complete job
+            let result = ExportResult(outputURL: outputURL, fileSize: fileSize,
+                                      duration: compositionResult.composition.duration.seconds, preset: preset)
+            logExportSummary(jobId: jobId, result: result, duration: Date().timeIntervalSince(startTime))
             await jobQueue.completeJob(jobId: jobId)
             await cleanupExport(jobId: jobId)
-
         } catch {
-            // Log error with stage information
             let currentStage = exportStages[jobId] ?? .validation
             logExportError(jobId: jobId, error: error, stage: currentStage)
-
-            // Fail job with error
             let jobError = Job.JobError(
                 code: "GIF_EXPORT_FAILED",
                 message: error.localizedDescription,
@@ -215,201 +115,96 @@ extension ExportEngine {
         }
     }
 
-    /// Extract frames from video asset for GIF encoding
-    private func extractFramesFromVideo(
-        asset: AVAsset,
-        duration: TimeInterval,
-        frameRate: Int,
-        maxSize: Int,
-        progress: @escaping (Double) async -> Void
-    ) async throws -> [CGImage] {
-        logger.debug("Starting frame extraction at \(frameRate) fps, max size: \(maxSize)")
-
-        // Create asset reader
-        guard let assetReader = try? AVAssetReader(asset: asset) else {
-            throw ExportError.compositionFailed("Failed to create asset reader")
-        }
-
-        // Get video track
-        let videoTracks = try await asset.loadTracks(withMediaType: .video)
-        guard let videoTrack = videoTracks.first else {
-            throw ExportError.noVideoTrack
-        }
-
-        // Configure video output with desired frame rate
-        let videoOutput = AVAssetReaderTrackOutput(
-            track: videoTrack,
-            outputSettings: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-            ]
-        )
-
-        assetReader.add(videoOutput)
-        assetReader.startReading()
-
-        // Calculate time intervals for frame extraction
-        let frameDuration = CMTime(value: 1, timescale: CMTimeScale(frameRate))
-        var frames: [CGImage] = []
-        var currentTime = CMTime.zero
-        var frameCount = 0
-        let totalEstimatedFrames = Int(duration * Double(frameRate))
-
-        logger.debug("Extracting approximately \(totalEstimatedFrames) frames")
-
-        // Extract frames at specified intervals
-        while assetReader.status == .reading {
-            autoreleasepool {
-                guard let sampleBuffer = videoOutput.copyNextSampleBuffer() else {
-                    return
-                }
-
-                let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-
-                // Check if this frame is at the desired time interval
-                if currentTime <= presentationTime {
-                    if let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
-                        // Create CIImage from CVImageBuffer
-                        let ciImage = CIImage(cvPixelBuffer: imageBuffer)
-
-                        // Calculate dimensions to fit within maxSize while maintaining aspect ratio
-                        let sourceWidth = CGFloat(CVPixelBufferGetWidthOfPlane(imageBuffer, 0))
-                        let sourceHeight = CGFloat(CVPixelBufferGetHeightOfPlane(imageBuffer, 0))
-                        let aspectRatio = sourceWidth / sourceHeight
-
-                        var targetWidth = CGFloat(maxSize)
-                        var targetHeight = CGFloat(maxSize)
-
-                        if aspectRatio > 1.0 {
-                            // Landscape
-                            targetHeight = targetWidth / aspectRatio
-                        } else {
-                            // Portrait
-                            targetWidth = targetHeight * aspectRatio
-                        }
-
-                        // Scale image
-                        let scaledImage = ciImage.transformed(by: CGAffineTransform(scaleX: targetWidth / sourceWidth, y: targetHeight / sourceHeight))
-
-                        // Render to CGImage
-                        if let cgImage = SharedRenderContext.context.createCGImage(scaledImage, from: scaledImage.extent) {
-                            frames.append(cgImage)
-                            frameCount += 1
-
-                            // Update progress
-                            let frameProgress = Double(frameCount) / Double(max(totalEstimatedFrames, 1))
-                            Task {
-                                await progress(min(frameProgress, 0.99))
-                            }
-                        }
-
-                        // Advance to next frame time
-                        currentTime = CMTimeAdd(currentTime, frameDuration)
-                    }
-                }
-            }
-
-            // Check if we've extracted enough frames
-            if frameCount >= totalEstimatedFrames {
-                break
-            }
-        }
-
-        // Clean up
-        assetReader.cancelReading()
-
-        logger.debug("Extracted \(frames.count) frames successfully")
-
-        return frames
+    /// The canvas shape with its longer side at `maxSize`; even sides, as H.264 needs.
+    static func gifSize(canvasWidth: Int, canvasHeight: Int, maxSize: Int) -> (width: Int, height: Int) {
+        let longer = Double(max(canvasWidth, canvasHeight, 1))
+        let scale = min(1, Double(maxSize) / longer)
+        let even = { (side: Int) in max(2, Int((Double(side) * scale).rounded()) & ~1) }
+        return (even(canvasWidth), even(canvasHeight))
     }
 
-    /// Encode GIF from array of CGImage frames
-    private func encodeGIFFromFrames(
-        frames: [CGImage],
-        outputURL: URL,
-        frameRate: Int,
-        gifOptions: GIFExportOptions,
-        progress: @escaping (Double) async -> Void
-    ) async throws {
-        logger.debug("Encoding \(frames.count) frames to GIF at \(frameRate) fps")
+    /// Per-frame delays in hundredths of a second (all a GIF can hold) that add up to the real duration: 15 fps is
+    /// 7, 7, 6, 7, 7, 6… instead of 6 every frame, which played 11% fast.
+    static func gifDelays(frameRate: Int, frames: Int) -> [Int] {
+        (0..<frames).map { index in
+            let end = Int((Double(index + 1) * 100 / Double(frameRate)).rounded())
+            let start = Int((Double(index) * 100 / Double(frameRate)).rounded())
+            return end - start
+        }
+    }
 
-        // Calculate frame delay in centiseconds
-        let frameDelay = 1.0 / Double(frameRate)
-        let frameDelayCs = Int(frameDelay * 100) // Convert to centiseconds
+    /// ffmpeg in two passes (one palette for the whole GIF, then the frames): about 100 MB however long the GIF is,
+    /// and better colors. False when there is no ffmpeg or it fails; ImageIO then writes it.
+    private func encodeGIFWithFFmpeg(from videoURL: URL, to outputURL: URL, loopCount: Int, dither: Bool) async -> Bool {
+        guard let ffmpeg = MediaConverter.ffmpeg else { return false }
+        let palette = videoURL.deletingPathExtension().appendingPathExtension("png")
+        defer { try? fileManager.removeItem(at: palette) }
+        let paletteMade = await MediaConverter.run(ffmpeg, [
+            "-i", videoURL.path, "-vf", "palettegen=stats_mode=full", "-frames:v", "1", "-update", "1", palette.path
+        ])
+        guard paletteMade else { return false }
+        let written = await MediaConverter.run(ffmpeg, [
+            "-i", videoURL.path, "-i", palette.path,
+            "-lavfi", "paletteuse=dither=\(dither ? "sierra2_4a" : "none")",
+            "-loop", String(loopCount), "-f", "gif", outputURL.path
+        ])
+        if !written {
+            logger.warning("ffmpeg could not write the GIF; using ImageIO")
+            try? fileManager.removeItem(at: outputURL)
+        }
+        return written
+    }
 
-        logger.debug("Frame delay: \(frameDelayCs) centiseconds")
+    /// ImageIO keeps every frame until it finalizes the file (about 2.8 MB a frame at 800 px), so this is the fallback.
+    private func writeGIF(from videoURL: URL, to outputURL: URL, frameRate: Int, loopCount: Int, jobId: JobId) async throws {
+        let asset = AVURLAsset(url: videoURL)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw ExportError.noVideoTrack }
+        let duration = try await asset.load(.duration).seconds
+        let expected = max(1, Int((duration * Double(frameRate)).rounded(.up)))
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ])
+        output.alwaysCopiesSampleData = false
+        reader.add(output)
+        guard reader.startReading() else {
+            throw ExportError.exportFailed("Could not read the GIF's frames: \(reader.error?.localizedDescription ?? "unknown")")
+        }
+        defer { reader.cancelReading() }
 
-        // Create GIF destination
-        guard let destination = CGImageDestinationCreateWithURL(
-            outputURL as CFURL,
-            UTType.gif.identifier as CFString,
-            frames.count,
-            nil
-        ) else {
-            logger.error("Failed to create GIF destination")
+        // A destination may receive fewer frames than it was told to expect.
+        guard let destination = CGImageDestinationCreateWithURL(outputURL as CFURL, UTType.gif.identifier as CFString, expected, nil) else {
             throw ExportError.exportFailed("Failed to create GIF destination")
         }
+        CGImageDestinationSetProperties(destination, [
+            kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: loopCount]
+        ] as CFDictionary)
 
-        // Set GIF properties
-        let gifProperties: [CFString: Any] = [
-            kCGImagePropertyGIFDictionary: [
-                kCGImagePropertyGIFLoopCount: gifOptions.loopCount
-            ]
-        ]
-
-        CGImageDestinationSetProperties(destination, gifProperties as CFDictionary)
-
-        // Encode each frame
-        for (index, frame) in frames.enumerated() {
+        let delays = Self.gifDelays(frameRate: frameRate, frames: expected + 1)
+        var written = 0
+        while let sample = output.copyNextSampleBuffer() {
+            try Task.checkCancellation()
             autoreleasepool {
-                // Set frame properties
-                let frameProperties: [CFString: Any] = [
-                    kCGImagePropertyGIFDictionary: [
-                        kCGImagePropertyGIFDelayTime: Double(frameDelayCs) / 100.0
-                    ]
-                ]
-
-                // Add frame to GIF
-                CGImageDestinationAddImage(destination, frame, frameProperties as CFDictionary)
-
-                // Update progress
-                let frameProgress = Double(index + 1) / Double(frames.count)
-                Task {
-                    await progress(frameProgress)
-                }
+                guard let pixels = CMSampleBufferGetImageBuffer(sample) else { return }
+                let image = CIImage(cvPixelBuffer: pixels)
+                guard let frame = SharedRenderContext.context.createCGImage(image, from: image.extent) else { return }
+                let delay = Double(delays[min(written, delays.count - 1)]) / 100
+                CGImageDestinationAddImage(destination, frame, [
+                    kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay, kCGImagePropertyGIFUnclampedDelayTime: delay]
+                ] as CFDictionary)
+                written += 1
             }
-
-            // Check for cancellation
-            try? Task.checkCancellation()
+            if written % 10 == 0 {
+                let share = min(1, Double(written) / Double(expected))
+                await updateExportStage(jobId: jobId, stage: .exporting(progress: share), progress: 0.95 + share * 0.02)
+            }
         }
-
-        // Finalize GIF
-        guard CGImageDestinationFinalize(destination) else {
-            logger.error("Failed to finalize GIF")
+        if reader.status == .failed {
+            throw ExportError.exportFailed("Reading the GIF's frames failed: \(reader.error?.localizedDescription ?? "unknown")")
+        }
+        guard written > 0, CGImageDestinationFinalize(destination) else {
             throw ExportError.exportFailed("Failed to finalize GIF")
         }
-
-        logger.debug("GIF encoding completed successfully")
-    }
-
-    func applyCameramanWatermark(to frames: [CGImage]) async -> [CGImage] {
-        guard let first = frames.first else { return [] }
-        let size = CGSize(width: first.width, height: first.height)
-        let watermark = await buildCameramanWatermarkLayer(renderSize: size)
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-        return frames.compactMap { frame in
-            guard let context = CGContext(
-                data: nil,
-                width: frame.width,
-                height: frame.height,
-                bitsPerComponent: 8,
-                bytesPerRow: 0,
-                space: colorSpace,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return nil }
-            context.draw(frame, in: CGRect(origin: .zero, size: size))
-            watermark.render(in: context)
-            return context.makeImage()
-        }
+        logger.debug("GIF written: \(written) frames")
     }
 }

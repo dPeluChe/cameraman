@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the small ffmpeg Cameraman ships in Contents/Helpers to open video and audio macOS can't (MKV, WebM,
-# AVI, MXF, Ogg…). LGPL only (no GPL or non-free parts), universal (arm64 + x86_64), with the container readers,
+# AVI, MXF, Ogg…) and to write GIFs. LGPL only (no GPL or non-free parts), universal (arm64 + x86_64), with the container readers,
 # the decoders macOS lacks, a .mov writer and Apple's hardware encoder; nothing else.
 #   ./scripts/build-ffmpeg.sh [version]    writes Vendor/ffmpeg/ffmpeg (git-ignored) and Vendor/ffmpeg/VERSION
 # Rerun with a newer version for security fixes. `make release` runs it when the binary is missing.
@@ -25,13 +25,13 @@ build() {
     --disable-ffplay --disable-ffprobe --enable-ffmpeg --enable-small --disable-shared --enable-static \
     --enable-videotoolbox --enable-zlib --enable-audiotoolbox \
     --enable-protocol=file,pipe \
-    --enable-demuxer=matroska,webm_dash_manifest,avi,flv,asf,mpegts,mpegps,mxf,ogg,mov,wav,flac,mp3,aac,ac3,eac3,dv,mpegvideo,h264,hevc,m4v \
-    --enable-muxer=mov \
+    --enable-demuxer=image2,matroska,webm_dash_manifest,avi,flv,asf,mpegts,mpegps,mxf,ogg,mov,wav,flac,mp3,aac,ac3,eac3,dv,mpegvideo,h264,hevc,m4v \
+    --enable-muxer=mov,gif,image2 \
     --enable-parser=h264,hevc,aac,ac3,dca,mlp,mpegaudio,mpegvideo,vp8,vp9,av1,opus,vorbis,flac,dnxhd \
     --enable-bsf=aac_adtstoasc,extract_extradata,vp9_superframe,h264_mp4toannexb,hevc_mp4toannexb \
-    --enable-decoder=mpeg1video,mpeg2video,mpeg4,msmpeg4v3,wmv2,wmv3,vc1,dnxhd,vp8,vp9,theora,h264,hevc,dvvideo,flv,vorbis,opus,mp2,mp3,ac3,eac3,dca,truehd,flac,aac,wmav2,pcm_s16le,pcm_s24le,pcm_s32le,pcm_s16be,pcm_s24be,pcm_bluray,pcm_dvd \
-    --enable-encoder=h264_videotoolbox,hevc_videotoolbox,aac,pcm_s16le \
-    --enable-filter=scale,format,aresample,aformat,null,anull,setpts,asetpts \
+    --enable-decoder=png,mpeg1video,mpeg2video,mpeg4,msmpeg4v3,wmv2,wmv3,vc1,dnxhd,vp8,vp9,theora,h264,hevc,dvvideo,flv,vorbis,opus,mp2,mp3,ac3,eac3,dca,truehd,flac,aac,wmav2,pcm_s16le,pcm_s24le,pcm_s32le,pcm_s16be,pcm_s24be,pcm_bluray,pcm_dvd \
+    --enable-encoder=h264_videotoolbox,hevc_videotoolbox,aac,pcm_s16le,gif,png \
+    --enable-filter=scale,format,aresample,aformat,null,anull,setpts,asetpts,palettegen,paletteuse \
     --enable-swscale --enable-swresample \
     $([ "$arch" = x86_64 ] && echo --disable-x86asm) \
     --extra-cflags="-Os -mmacosx-version-min=13.0" --extra-ldflags="-Wl,-dead_strip -mmacosx-version-min=13.0" \

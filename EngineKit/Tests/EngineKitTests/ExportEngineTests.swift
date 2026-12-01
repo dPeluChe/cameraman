@@ -103,25 +103,19 @@ final class ExportEngineTests: XCTestCase {
         XCTAssertEqual(urlLayer.string as? String, "github.com/dPeluChe/cameraman")
     }
 
-    func testCameramanWatermarkCanBeAppliedToGIFFrames() async throws {
-        let context = try XCTUnwrap(CGContext(
-            data: nil,
-            width: 800,
-            height: 450,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.setFillColor(NSColor.white.cgColor)
-        context.fill(CGRect(x: 0, y: 0, width: 800, height: 450))
-        let frame = try XCTUnwrap(context.makeImage())
+    func testGIFDelaysAddUpToTheRealDuration() {
+        let delays = ExportEngine.gifDelays(frameRate: 15, frames: 15)
+        XCTAssertEqual(delays.reduce(0, +), 100, "15 frames at 15 fps last one second")
+        XCTAssertEqual(Set(delays), [6, 7])
+        XCTAssertEqual(ExportEngine.gifDelays(frameRate: 10, frames: 4), [10, 10, 10, 10])
+    }
 
-        let watermarked = await exportEngine.applyCameramanWatermark(to: [frame])
-
-        XCTAssertEqual(watermarked.count, 1)
-        XCTAssertEqual(watermarked[0].width, 800)
-        XCTAssertEqual(watermarked[0].height, 450)
+    func testGIFSizeKeepsTheCanvasShape() {
+        XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 1920, canvasHeight: 1080, maxSize: 800).width, 800)
+        XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 1920, canvasHeight: 1080, maxSize: 800).height, 450)
+        XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 1080, canvasHeight: 1920, maxSize: 800).width, 450)
+        XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 640, canvasHeight: 360, maxSize: 800).width, 640, "never upscaled")
+        XCTAssertEqual(ExportEngine.gifSize(canvasWidth: 1000, canvasHeight: 333, maxSize: 800).height % 2, 0)
     }
 
     // MARK: - Error Tests

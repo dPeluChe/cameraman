@@ -63,6 +63,11 @@ if [ -x "$FFMPEG_SRC" ]; then
             *) echo "error: Vendor/ffmpeg/ffmpeg is not universal; rebuild it with scripts/build-ffmpeg.sh"; exit 1 ;;
         esac
     fi
+    # An ffmpeg built before GIF support would silently leave GIFs to ImageIO (2+ GB).
+    if [ "${CONFIGURATION:-Debug}" = "Release" ] && ! "$FFMPEG_SRC" -hide_banner -muxers 2>/dev/null | grep -q " gif "; then
+        echo "error: Vendor/ffmpeg/ffmpeg has no GIF writer; rebuild it with scripts/build-ffmpeg.sh"
+        exit 1
+    fi
     cp -f "$FFMPEG_SRC" "$HELPERS_DIR/ffmpeg"
     if [ "$IDENTITY" = "-" ]; then
         codesign --force --options runtime --timestamp=none --sign - "$HELPERS_DIR/ffmpeg"
