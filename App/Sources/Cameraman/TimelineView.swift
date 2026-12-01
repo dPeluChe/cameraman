@@ -51,6 +51,7 @@ struct TimelineView: View {
     }
     @State var showVideoClipEffects = false
     @State var importNotice: String?
+    @State var importNoticeTitle = "Lower-resolution video"
     @State var zoomSuggestions: [ZoomSuggestion] = []
     @State var dismissedSuggestionIds: Set<UUID> = []
     @State var isGeneratingSuggestions = false
@@ -137,13 +138,13 @@ struct TimelineView: View {
         }
         .fileImporter(
             isPresented: $showImportPanel,
-            allowedContentTypes: [.audio, .image, .movie],
+            allowedContentTypes: [.image] + MediaConverter.importTypes,
             allowsMultipleSelection: false
         ) { result in
             handleImportedFile(result)
         }
         .alert(
-            "Lower-resolution video",
+            importNoticeTitle,
             isPresented: Binding(
                 get: { importNotice != nil },
                 set: { if !$0 { importNotice = nil } }

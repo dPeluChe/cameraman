@@ -29,3 +29,6 @@ App/Package.resolved
 
 # Claude Code local settings (machine-specific paths)
 .claude/settings.local.json
+
+# ffmpeg built by scripts/build-ffmpeg.sh
+/Vendor/ffmpeg/ffmpeg
