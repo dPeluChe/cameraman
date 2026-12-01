@@ -53,6 +53,8 @@ public struct Project: Codable, Equatable {
     /// Manual zoom keyframes created by the user. Merged with auto-zoom
     /// keyframes at render time. Timestamps are in timeline time.
     public var manualZoomKeyframes: [ZoomPlanGenerator.ZoomKeyframe]?
+    /// Play and export the mic through voice isolation (`VoiceIsolation`), from a copy made once.
+    public var micVoiceIsolation: Bool
 
     /// Helper to access sources from V1 (legacy) or V2 (first take)
     public var primarySources: Sources? {
@@ -73,7 +75,7 @@ public struct Project: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case schemaVersion, projectId, name, tags, createdAt, updatedAt
         case sources, takes, timeline, canvas, overlays, subtitles, subtitleStyle, captions, chapters, mediaItems
-        case syntheticCursor, manualZoomKeyframes, cameraBackground, cameraAccessories
+        case syntheticCursor, manualZoomKeyframes, cameraBackground, cameraAccessories, micVoiceIsolation
     }
 
     public init(from decoder: Decoder) throws {
@@ -98,6 +100,7 @@ public struct Project: Codable, Equatable {
         manualZoomKeyframes = try container.decodeIfPresent([ZoomPlanGenerator.ZoomKeyframe].self, forKey: .manualZoomKeyframes)
         cameraBackground = try container.decodeIfPresent(CameraBackground.self, forKey: .cameraBackground) ?? CameraBackground()
         cameraAccessories = try container.decodeIfPresent(CameraAccessories.self, forKey: .cameraAccessories) ?? CameraAccessories()
+        micVoiceIsolation = try container.decodeIfPresent(Bool.self, forKey: .micVoiceIsolation) ?? false
     }
 
     public init(
@@ -120,7 +123,8 @@ public struct Project: Codable, Equatable {
         syntheticCursor: SyntheticCursorConfig? = nil,
         manualZoomKeyframes: [ZoomPlanGenerator.ZoomKeyframe]? = nil,
         cameraBackground: CameraBackground = CameraBackground(),
-        cameraAccessories: CameraAccessories = CameraAccessories()
+        cameraAccessories: CameraAccessories = CameraAccessories(),
+        micVoiceIsolation: Bool = false
     ) {
         self.projectId = projectId
         self.name = name
@@ -142,6 +146,7 @@ public struct Project: Codable, Equatable {
         self.manualZoomKeyframes = manualZoomKeyframes
         self.cameraBackground = cameraBackground
         self.cameraAccessories = cameraAccessories
+        self.micVoiceIsolation = micVoiceIsolation
     }
 
     /// Copy of this project under a different id — used by duplicate and
@@ -171,7 +176,8 @@ public struct Project: Codable, Equatable {
             syntheticCursor: syntheticCursor,
             manualZoomKeyframes: manualZoomKeyframes,
             cameraBackground: cameraBackground,
-            cameraAccessories: cameraAccessories
+            cameraAccessories: cameraAccessories,
+            micVoiceIsolation: micVoiceIsolation
         )
     }
 }

@@ -169,6 +169,25 @@ final class ProjectEditor: ObservableObject {
         await performEdit { await self.editorModel.swapMusicWithPrevious(clipId: clipId, inTrackId: trackId, in: directory) }
     }
 
+    /// True while the mic's clean copy is being made.
+    @Published private(set) var isIsolatingVoice = false
+
+    /// Makes the clean mic copy when turning it on (about a second per minute), then sets the flag as one undo step.
+    func setMicVoiceIsolation(_ on: Bool) async -> EditorResult {
+        if on {
+            isIsolatingVoice = true
+            defer { isIsolatingVoice = false }
+            do {
+                let directory = try await ProjectLibrary.shared.getProjectDirectory(projectId: project.projectId)
+                try await VoiceIsolation.prepare(for: project, in: directory)
+            } catch {
+                LogError(.editor, "Voice isolation failed: \(error.localizedDescription)")
+                return .failure(.invalidClipContent(reason: "Voice isolation failed: \(error.localizedDescription)"))
+            }
+        }
+        return await performEdit { await self.editorModel.setMicVoiceIsolation(on) }
+    }
+
     func setTrackDucking(trackId: UUID, level: Double) async -> EditorResult {
         await performEdit { await self.editorModel.setTrackDucking(trackId: trackId, level: level) }
     }

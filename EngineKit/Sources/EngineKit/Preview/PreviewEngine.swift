@@ -277,6 +277,7 @@ public actor PreviewEngine {
         let needsFullRebuild = oldFormat != project.canvas.format
             || oldClipCount != project.timeline.primaryTrack?.clips.count
             || oldOverlayTracks != project.timeline.tracks.filter { $0.type != .primary }
+            || oldProject?.micVoiceIsolation != project.micVoiceIsolation
 
         let levelsOnly = needsFullRebuild && oldProject?.ignoringAudioLevels == project.ignoringAudioLevels
 
