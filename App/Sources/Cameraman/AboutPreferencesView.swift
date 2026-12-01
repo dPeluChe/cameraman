@@ -47,6 +47,11 @@ struct AboutPreferencesView: View {
                 linkRow(icon: "envelope",
                         label: "Contact Support",
                         url: AppLinks.contact)
+                if let credits = Bundle.main.url(forResource: "Credits", withExtension: "rtf") {
+                    linkRow(icon: "doc.text",
+                            label: "Open-Source Licenses",
+                            url: credits)
+                }
             }
 
             // Diagnostics — collects env + permissions + logs for a bug report

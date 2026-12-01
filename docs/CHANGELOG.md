@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > released on its own). Rename this header to `[0.8.0] - <date>` when the batch is built, signed and notarized.
 
 ### Added
+- **Open-source licenses** — *About Cameraman* and Settings → About list the open-source software inside the app (FFmpeg, WhisperKit, Swift Argument Parser) with their licenses.
 - **Open more formats** — MKV, WebM, AVI, FLV, WMV, MTS/M2TS, MXF, Ogg, 3GP, VOB and others now import, from the timeline or over MCP (`add_clip`). Cameraman rewraps them into a QuickTime movie in the project, copying the picture and sound when macOS can play them and converting only what it can't (Opus, Vorbis, DTS, VP8…), so most files are ready in under a second. The app carries a small ffmpeg (LGPL) for this.
 - **Voice Isolation** — a button on the Mic row (also in its right-click menu) removes background noise, hum and room echo from your voice, using the Mac's own voice isolation. The original recording is kept, so you can turn it off at any time. It takes about a second per minute of audio. Over MCP, `update_project` takes `voiceIsolation`.
 - **Loudness on export** — the Export window has a *Loudness* menu: as mixed, YouTube and web (−14 LUFS), podcast (−16) or broadcast (−23). The finished video's sound is measured (ITU-R BS.1770), brought to that level, and held under −1 dBTP by a limiter when the gain would clip; the picture is copied untouched. It takes about a second per minute of video. The choice is remembered. Over MCP, `export_project` takes `loudness`.
