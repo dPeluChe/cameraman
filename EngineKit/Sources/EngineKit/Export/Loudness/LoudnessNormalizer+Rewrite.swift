@@ -50,7 +50,7 @@ extension LoudnessNormalizer {
                     if writer.status == .failed || copier?.failed == true {
                         throw writer.error ?? ExportError.exportFailed("Loudness pass failed")
                     }
-                    Thread.sleep(forTimeInterval: 0.002)
+                    try await Task.sleep(nanoseconds: 2_000_000)
                 }
                 guard audioInput.append(buffer) else {
                     throw writer.error ?? ExportError.exportFailed("Could not append sound")

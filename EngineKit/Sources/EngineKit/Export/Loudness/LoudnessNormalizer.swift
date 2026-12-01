@@ -83,7 +83,7 @@ public enum LoudnessNormalizer {
     /// Reads the sound as 48 kHz stereo floats with the gain and limiter applied, measuring what comes out and, when
     /// `sink` is given, handing each processed chunk to it.
     static func process(
-        _ url: URL, gainDB: Double, limiter: PeakLimiter?, into sink: ((inout [Float]) throws -> Void)?
+        _ url: URL, gainDB: Double, limiter: PeakLimiter?, into sink: (([Float]) async throws -> Void)?
     ) async throws -> LoudnessMeasurement? {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
@@ -98,7 +98,7 @@ public enum LoudnessNormalizer {
         var limiter = limiter
         let gain = Float(pow(10, gainDB / 20))
         var skip = (limiter?.delay ?? 0) * 2
-        func take(_ chunk: inout [Float]) throws {
+        func take(_ chunk: inout [Float]) async throws {
             if gain != 1 { for i in chunk.indices { chunk[i] *= gain } }
             limiter?.process(&chunk)
             // The limiter's lead-in silence is dropped so the sound stays in time with the picture.
@@ -108,15 +108,15 @@ public enum LoudnessNormalizer {
                 skip -= drop
             }
             chunk.withUnsafeBufferPointer { meter.add($0) }
-            try sink?(&chunk)
+            try await sink?(chunk)
         }
         while let buffer = output.copyNextSampleBuffer() {
             try Task.checkCancellation()
             var chunk = try floats(in: buffer)
-            try take(&chunk)
+            try await take(&chunk)
         }
         if reader.status == .failed { throw reader.error ?? ExportError.assetNotReadable(url.lastPathComponent) }
-        if var tail = limiter?.flush() { try take(&tail) }
+        if var tail = limiter?.flush() { try await take(&tail) }
         return meter.finish()
     }
 

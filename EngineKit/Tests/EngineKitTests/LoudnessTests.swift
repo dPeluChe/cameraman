@@ -113,12 +113,23 @@ final class LoudnessTests: XCTestCase {
         let format = try LoudnessNormalizer.pcmFormat()
         let sound = sine(amplitude: amplitude, seconds: 2, spikes: spikes)
         let step = 4_800
-        for index in 0..<20 {
-            while !video.isReadyForMoreMediaData || !audio.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 2_000_000) }
-            adaptor.append(frame, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 10))
-            let chunk = Array(sound[(index * step * 2)..<((index + 1) * step * 2)])
-            let time = CMTime(value: CMTimeValue(index * step), timescale: 48_000)
-            audio.append(try LoudnessNormalizer.sampleBuffer(chunk, format: format, at: time))
+        var nextFrame = 0, nextChunk = 0
+        // Each input is fed when it is ready: waiting for both at once can stall the writer.
+        while nextFrame < 20 || nextChunk < 20 {
+            var fed = false
+            if nextFrame < 20, video.isReadyForMoreMediaData {
+                adaptor.append(frame, withPresentationTime: CMTime(value: CMTimeValue(nextFrame), timescale: 10))
+                nextFrame += 1
+                fed = true
+            }
+            if nextChunk < 20, audio.isReadyForMoreMediaData {
+                let chunk = Array(sound[(nextChunk * step * 2)..<((nextChunk + 1) * step * 2)])
+                let time = CMTime(value: CMTimeValue(nextChunk * step), timescale: 48_000)
+                audio.append(try LoudnessNormalizer.sampleBuffer(chunk, format: format, at: time))
+                nextChunk += 1
+                fed = true
+            }
+            if !fed { try await Task.sleep(nanoseconds: 2_000_000) }
         }
         video.markAsFinished()
         audio.markAsFinished()
