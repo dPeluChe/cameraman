@@ -45,6 +45,27 @@ final class FrameGrabTests: XCTestCase {
         XCTAssertEqual(value, 7)
     }
 
+    func testCancellingTheCallerStopsWaiting() async {
+        let start = Date()
+        let task = Task<Int, Error> {
+            try await FrameGrab.deadline(5, onTimeout: {}) { _ in }
+        }
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        task.cancel()
+        let result = await task.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1, "a cancelled caller doesn't wait for the deadline")
+    }
+
+    func testAlreadyCancelledCallerReturnsAtOnce() async {
+        let task = Task<Int, Error> {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await FrameGrab.deadline(5, onTimeout: {}) { _ in XCTFail("not started once cancelled") }
+        }
+        let result = await task.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+    }
+
     // Uncompressed frames, no encoder: CI's virtual Macs hang on the hardware H.264 one.
     private func writeMovie(to url: URL) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)

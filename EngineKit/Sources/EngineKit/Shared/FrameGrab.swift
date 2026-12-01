@@ -23,16 +23,26 @@ public enum FrameGrab {
         }
     }
 
-    /// Runs `start`, which reports once through `finish`; whichever comes first, that report or the deadline, wins.
+    /// Runs `start`, which reports once through `finish`. The first of that report, the deadline or the caller's
+    /// cancellation wins; the timer is cancelled as soon as one does, so it doesn't hold the generator for seconds.
     static func deadline<T>(_ seconds: Double, onTimeout: @escaping @Sendable () -> Void,
                             start: (@escaping @Sendable (Result<T, Error>) -> Void) -> Void) async throws -> T {
         let gate = Gate<T>()
-        return try await withCheckedThrowingContinuation { continuation in
-            gate.set(continuation)
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) {
-                if gate.resume(with: .failure(TimedOut(seconds: seconds))) { onTimeout() }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let timer = DispatchWorkItem {
+                    if gate.resume(with: .failure(TimedOut(seconds: seconds))) { onTimeout() }
+                }
+                gate.set(continuation, timer: timer)
+                if Task.isCancelled {
+                    if gate.resume(with: .failure(CancellationError())) { onTimeout() }
+                    return
+                }
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds, execute: timer)
+                start { gate.resume(with: $0) }
             }
-            start { gate.resume(with: $0) }
+        } onCancel: {
+            if gate.resume(with: .failure(CancellationError())) { onTimeout() }
         }
     }
 
@@ -40,18 +50,23 @@ public enum FrameGrab {
     private final class Gate<T>: @unchecked Sendable {
         private let lock = NSLock()
         private var continuation: CheckedContinuation<T, Error>?
+        private var timer: DispatchWorkItem?
 
-        func set(_ continuation: CheckedContinuation<T, Error>) {
+        func set(_ continuation: CheckedContinuation<T, Error>, timer: DispatchWorkItem) {
             lock.lock(); defer { lock.unlock() }
             self.continuation = continuation
+            self.timer = timer
         }
 
         @discardableResult
         func resume(with result: Result<T, Error>) -> Bool {
             lock.lock()
             let pending = continuation
+            let timer = self.timer
             continuation = nil
+            self.timer = nil
             lock.unlock()
+            timer?.cancel()
             pending?.resume(with: result)
             return pending != nil
         }
