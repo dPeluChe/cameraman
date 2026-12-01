@@ -49,7 +49,7 @@ func preview(_ project: Project, directory: URL) async throws -> [String: Any] {
     }
     let elapsed = Date().timeIntervalSince(start)
     if reader.status == .failed { fail("reader: \(String(describing: reader.error))") }
-    return ["frames": frames, "videoSeconds": seconds, "fps": Double(frames) / elapsed, "seconds": elapsed]
+    return ["frames": frames, "videoSeconds": seconds, "fps": elapsed > 0 ? Double(frames) / elapsed : 0, "seconds": elapsed]
 }
 
 func export(_ projectId: ProjectId, gif: Bool) async throws -> [String: Any] {

@@ -50,6 +50,11 @@ if strings -a ffmpeg | grep -E "/Users/|/private/var/|/var/folders/|$USER"; then
   echo "The build has a local path in it (above); not copied." >&2
   exit 1
 fi
+# Only system libraries: a dylib from Homebrew or /usr/local would be missing on users' Macs.
+if otool -L ffmpeg | grep -vE ":$" | grep -vE "^[[:space:]]*(/usr/lib/|/System/Library/)"; then
+  echo "The build links a library outside the system (above); not copied." >&2
+  exit 1
+fi
 if strings -a ffmpeg | grep -qE -- "--enable-gpl|--enable-nonfree"; then
   echo "GPL or non-free parts are enabled; not copied." >&2
   exit 1

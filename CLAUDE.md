@@ -32,6 +32,15 @@ swift test --filter <TestClass>  # Run specific test class
 swift test --parallel            # Run tests in parallel
 ```
 
+Speed and memory before/after a perf change (`cameraman-bench`, on a copy of a library):
+
+```bash
+CAMERAMAN_PROJECTS_DIR=<library copy> ./scripts/bench.sh <projectId>
+```
+
+ffmpeg (LGPL, opens MKV/WebM/AVI…) is built by `make ffmpeg` (`scripts/build-ffmpeg.sh`) into
+`Vendor/ffmpeg/ffmpeg` (git-ignored) and embedded and signed by `scripts/embed-mcp.sh`. Debug falls back to Homebrew's.
+
 App (agents and scripts): build inside the repo so each worktree keeps its own copy and it goes with the worktree,
 not into the global `~/Library/Developer/Xcode/DerivedData`:
 
@@ -90,6 +99,8 @@ Export/         - Async video rendering (ExportEngine, VideoExportSession)
                 - GIF export (GIFExportSession via CGImageDestination)
                 - Presets: web_1080_h264, portrait, HEVC, animated_gif
                 - Per-track audio/video mute state in exports
+                - Loudness/: LoudnessMeter (BS.1770 LUFS, true peak), PeakLimiter, LoudnessNormalizer (second pass on the
+                  finished file, picture copied, sound re-encoded); LoudnessTarget (web −14, podcast −16, broadcast −23)
 
 Zoom/           - Auto-zoom pipeline:
                   DwellDetector → detects cursor pauses (>300ms) as zoom candidates
@@ -128,6 +139,9 @@ Shared/         - HeadlessPage (off-screen page with per-step deadlines, for ren
                 - AdjustmentRenderer (CoreImage filter chain for clip/layer effects: sepia, B&W, color, blur…)
                 - AudioAdjustmentTap (MTAudioProcessingTap + AUNewTimePitch: voice pitch shift)
                 - OverlayRenderer (arrow, rect, line, text overlay shapes)
+                - SharedRenderContext (one Metal CIContext, no intermediate cache, for the compositor and GIF export)
+                - VoiceIsolation (AUSoundIsolation on the mic, rendered once into cache/voice/, read while the switch is on)
+                - MediaConverter + ProjectLibrary.stageMedia (rewraps files macOS can't open into .mov with ffmpeg)
 
 Infrastructure/ - Logging (LoggingSystem), crash reporting (CrashReporter)
 
@@ -163,7 +177,8 @@ Projects/<project_id>/
 ├── sources/               # Raw recordings (screen.mov, camera.mov, audio)
 ├── telemetry/             # cursor.jsonl, keys.jsonl
 ├── proxies/               # Low-res versions for preview
-├── cache/                 # Thumbnails, waveforms
+├── assets/                # Imported media, rendered motion/music
+├── cache/                 # Thumbnails, waveforms, voice/ (isolated mic)
 ├── renders/               # Export outputs
 └── transcript/            # transcript.json, captions.srt/.vtt
 ```
@@ -221,5 +236,5 @@ Inside `docs/`:
 - `docs/TECH_SPEC.md` - API contracts, data schemas, sync strategy
 - `docs/TASK_TODO.md` - Pending features and improvements
 - `docs/TASK_COMPLETED/` - Completed work by session (YYMM.md format)
-- `docs/CHANGELOG.md` - Version changelog (current: **v0.7.0**)
+- `docs/CHANGELOG.md` - Version changelog (current: **v0.7.0**, Unreleased → 0.8.0)
 - `docs/ARCHIVED/` - Historical docs (recovery summaries, validation reports)

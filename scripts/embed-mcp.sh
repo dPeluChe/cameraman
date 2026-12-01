@@ -57,6 +57,12 @@ echo "Embedded MCP server at $DEST"
 # app falls back to a Homebrew ffmpeg. Signed like the MCP helper.
 FFMPEG_SRC="$SRCROOT/../Vendor/ffmpeg/ffmpeg"
 if [ -x "$FFMPEG_SRC" ]; then
+    if [ "${CONFIGURATION:-Debug}" = "Release" ]; then
+        case "$(lipo -archs "$FFMPEG_SRC")" in
+            *arm64*x86_64*|*x86_64*arm64*) ;;
+            *) echo "error: Vendor/ffmpeg/ffmpeg is not universal; rebuild it with scripts/build-ffmpeg.sh"; exit 1 ;;
+        esac
+    fi
     cp -f "$FFMPEG_SRC" "$HELPERS_DIR/ffmpeg"
     if [ "$IDENTITY" = "-" ]; then
         codesign --force --options runtime --timestamp=none --sign - "$HELPERS_DIR/ffmpeg"

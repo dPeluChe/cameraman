@@ -40,6 +40,8 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 - Canvas effects: background gradients, blur, padding, corner radius
 - Auto-zoom suggestions from cursor telemetry (click + dwell detection)
 - Import external videos (with their audio) onto their own timeline rows — magnetic snap, trim, split, PiP positioning, row reorder
+- Opens formats macOS can't (MKV, WebM, AVI, MXF, Ogg…) by rewrapping them with a bundled ffmpeg (LGPL)
+- Voice Isolation on the mic track: background noise, hum and room echo removed, original kept
 - Merge two projects into a new one (B appended after A)
 - Empty projects: edit imported clips without recording anything
 - Undo/redo with autosave
@@ -51,6 +53,7 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 - **4K (HEVC)** — 3840×2160, 60fps
 - **Portrait 1080p (H.264)** — vertical format
 - **Animated GIF** — configurable fps, size, loop
+- Loudness target: as mixed, YouTube and web (−14 LUFS), podcast (−16) or broadcast (−23), peaks under −1 dBTP
 - Quality control (smaller file / standard / higher quality) with a live size estimate
 - Per-segment camera positions, visual effects and audio are all preserved in export
 - Share whole projects between machines as portable `.cameramanproject` bundles (now interoperable with Cameraman Mobile)
@@ -65,7 +68,7 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 - Native macOS look with a unified design system; **Light / Dark / System** appearance (Settings → General → Interface)
 
 ### Automate (MCP server)
-- A built-in **MCP server** (`cameraman-mcp`, bundled and signed inside the app) exposes Cameraman to AI assistants (Claude Desktop/Code, Codex) over stdio JSON-RPC — **43 tools** to create/edit/record projects, add and edit clips/tracks/overlays/effects, set the canvas, transcribe, and **export** (with job polling). Register it from Settings → Developer. See [`MCPServer/README.md`](MCPServer/README.md).
+- A built-in **MCP server** (`cameraman-mcp`, bundled and signed inside the app) exposes Cameraman to AI assistants (Claude Desktop/Code, Codex) over stdio JSON-RPC — **42 tools** to create/edit/record projects, add and edit clips/tracks/overlays/effects, set the canvas, transcribe, and **export** (with job polling). Register it from Settings → Developer. See [`MCPServer/README.md`](MCPServer/README.md).
 
 ---
 
@@ -117,6 +120,7 @@ This runs **build → verify → dmg** in one pass:
 | `make release` | Default — full beta pipeline (build + verify + dmg) |
 | `make build` | Universal Release build only (no DMG) |
 | `make build-arm` | Native arm64-only build for fast local iteration |
+| `make ffmpeg` | Build the bundled LGPL ffmpeg (`Vendor/ffmpeg/ffmpeg`) if missing; `build` runs it |
 | `make verify` | Confirm an existing build is universal |
 | `make dmg` | Re-package the existing build (e.g. after editing the DMG background) |
 | `make clean` | Remove `dist/` and `CameramanApp/build/` |
@@ -142,11 +146,12 @@ cameraman/                         # this repo — the macOS app + engine
 │   ├── Zoom/                      # Auto-zoom from cursor telemetry
 │   ├── Transcription/             # Offline STT (WhisperKit)
 │   └── Shared/Models/Store/       # Cross-cutting code + persistence
-├── MCPServer/                     # MCP server (cameraman-mcp, 37 tools)
+├── MCPServer/                     # MCP server (cameraman-mcp, 42 tools)
 ├── docs/                          # CHANGELOG, PRD, TECH_SPEC, DEV_ONBOARDING, TASK_*
 │   ├── index.html                 # Legacy static landing (superseded by cameraman-landing)
 │   └── branding/                  # App icon, wordmark, DMG background
-├── scripts/build-dmg.sh
+├── scripts/                       # build-dmg, build-ffmpeg, embed-mcp, bench
+├── Vendor/ffmpeg/                 # LGPL ffmpeg built by scripts/build-ffmpeg.sh
 └── Makefile
 
 cameraman-landing/                 # separate repo — cameraman.dev

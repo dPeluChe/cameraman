@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (**42 → 43 tools**).
 
 ### Changed
+- **Faster preview and export** — one shared graphics context for drawing frames: preview renders about 14% more frames a second and a one-minute 1080p export takes about a fifth less time, with identical output.
 - **No more App Sandbox** — so the coming in-app assistant can run the AI tools you already have installed, such as Claude Code, with your own login. Cameraman ships as a notarized download; it is not on the Mac App Store. On first launch your projects, transcription models and settings move from the old app container to `~/Library/Application Support/Cameraman`, and nothing already there is overwritten.
 - **MCP tools consolidated, 43 → 37 (breaking names)** — `list_overlays` and `list_adjustments` are in `get_project`;
   `search_projects` is `list_projects(query)`; `rename_project` + `set_tags` are `update_project`; `list_jobs` is
@@ -152,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the new landing repo.
 
 ### Fixed
+- **Loudness, voice isolation and imports, hardened** — a failed loudness pass no longer hangs the export, and normalized MP4s keep fast start for the web; an interrupted Voice Isolation no longer leaves a broken file that was then used, and asking twice at once renders once; a silent intro no longer shifts the clean mic; the MCP server finds the bundled ffmpeg; cancelling a conversion before it starts no longer crashes; HEVC files with Opus or DTS sound are rewrapped instead of re-encoded; songs imported in the Music tool go through the same conversion.
 - **Overlay rotation follows the handle** — the selection frame on the preview turned the opposite way from the overlay it drew, and dragging the rotate handle clockwise turned the overlay counterclockwise. Both now turn with the cursor; saved rotations look the same in preview and export as before.
 - **Camera tool stays available** — a project whose layout hides the camera (fullscreen, or an agent that split the camera into clips) lost the Camera tool. It now shows whenever the recording has a camera, with *Show Camera* to bring it back.
 - **Collapsible Style Inspector** — the overlay Style Inspector folds from its own header, not only from the overlay row.

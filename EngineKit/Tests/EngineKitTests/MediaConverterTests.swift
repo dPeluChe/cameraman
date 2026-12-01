@@ -22,6 +22,14 @@ final class MediaConverterTests: XCTestCase {
         XCTAssertFalse(playable)
     }
 
+    /// terminate() on a process that never launched raised an Objective-C exception and took the app down.
+    func testCancellingBeforeTheConverterStartsIsSafe() async {
+        let task = Task { await MediaConverter.run(URL(fileURLWithPath: "/bin/sleep"), ["5"]) }
+        task.cancel()
+        let finished = await task.value
+        XCTAssertFalse(finished)
+    }
+
     func testPlayableMovieIsCopiedNotConverted() async throws {
         let movie = folder.appendingPathComponent("clip.mov")
         try await writeMovie(to: movie)

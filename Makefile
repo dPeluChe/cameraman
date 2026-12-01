@@ -15,7 +15,7 @@ ffmpeg: ## Build the bundled LGPL ffmpeg (Vendor/ffmpeg/ffmpeg) if it is missing
 build: ffmpeg ## Universal Release build (arm64 + x86_64) for distribution
 	xcodebuild -project $(XCODE_PROJECT) -scheme $(SCHEME) -configuration $(CONFIG) -destination 'generic/platform=macOS' -derivedDataPath $(DERIVED) ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" clean build
 
-build-arm: ## Native arm64-only Release build (faster, dev only)
+build-arm: ffmpeg ## Native arm64-only Release build (faster, dev only)
 	xcodebuild -project $(XCODE_PROJECT) -scheme $(SCHEME) -configuration $(CONFIG) -destination 'platform=macOS' -derivedDataPath $(DERIVED) clean build
 
 verify: ## Confirm the built binary is universal

@@ -18,7 +18,7 @@ public struct RenderedMusic: Sendable {
     /// Copies a song into the project's assets to place like a render, cut to `length` when it is longer.
     /// Remove the file if placing it fails.
     public static func importSong(from url: URL, into directory: URL, upTo length: TimeInterval?) async throws -> RenderedMusic {
-        let file = directory.appendingPathComponent(try ProjectLibrary.stageAsset(from: url, intoProjectDirectory: directory))
+        let file = directory.appendingPathComponent(try await ProjectLibrary.stageMedia(from: url, intoProjectDirectory: directory))
         let seconds = (try? await AVURLAsset(url: file).load(.duration).seconds) ?? 0
         guard seconds.isFinite, seconds > 0 else {
             RenderedAssets.remove(file)

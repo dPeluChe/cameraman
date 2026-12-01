@@ -10,6 +10,7 @@ extension LoudnessNormalizer {
         let audioStart = try await audio.load(.timeRange).start
         let dataRate = try await audio.load(.estimatedDataRate)
         let writer = try AVAssetWriter(outputURL: destination, fileType: fileType(for: source))
+        writer.shouldOptimizeForNetworkUse = true
 
         let copier: SampleCopier?
         if let video = try await asset.loadTracks(withMediaType: .video).first {
@@ -21,7 +22,7 @@ extension LoudnessNormalizer {
             let reader = try AVAssetReader(asset: asset)
             let output = AVAssetReaderTrackOutput(track: video, outputSettings: nil)
             reader.add(output)
-            copier = SampleCopier(reader: reader, output: output, input: input)
+            copier = SampleCopier(reader: reader, output: output, input: input, writer: writer)
         } else {
             copier = nil
         }
@@ -118,6 +119,7 @@ private final class SampleCopier: @unchecked Sendable {
     let reader: AVAssetReader
     let output: AVAssetReaderTrackOutput
     let input: AVAssetWriterInput
+    let writer: AVAssetWriter
     private let lock = NSLock()
     private var didFail = false
     /// Read from the sound's loop, which would otherwise wait forever on a writer stalled for the picture.
@@ -127,10 +129,11 @@ private final class SampleCopier: @unchecked Sendable {
         return didFail
     }
 
-    init(reader: AVAssetReader, output: AVAssetReaderTrackOutput, input: AVAssetWriterInput) {
+    init(reader: AVAssetReader, output: AVAssetReaderTrackOutput, input: AVAssetWriterInput, writer: AVAssetWriter) {
         self.reader = reader
         self.output = output
         self.input = input
+        self.writer = writer
     }
 
     func run() async throws {
@@ -153,6 +156,8 @@ private final class SampleCopier: @unchecked Sendable {
         while let sample = output.copyNextSampleBuffer() {
             try Task.checkCancellation()
             while !input.isReadyForMoreMediaData {
+                // A cancelled or failed writer never becomes ready again.
+                guard writer.status == .writing else { throw writer.error ?? CancellationError() }
                 try await Task.sleep(nanoseconds: 2_000_000)
             }
             guard input.append(sample) else { throw ExportError.exportFailed("Could not copy the picture") }
