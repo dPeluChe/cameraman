@@ -291,8 +291,7 @@ extension ExportEngine {
                         let scaledImage = ciImage.transformed(by: CGAffineTransform(scaleX: targetWidth / sourceWidth, y: targetHeight / sourceHeight))
 
                         // Render to CGImage
-                        let context = CIContext(options: [.useSoftwareRenderer: false])
-                        if let cgImage = context.createCGImage(scaledImage, from: scaledImage.extent) {
+                        if let cgImage = SharedRenderContext.context.createCGImage(scaledImage, from: scaledImage.extent) {
                             frames.append(cgImage)
                             frameCount += 1
 
