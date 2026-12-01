@@ -349,7 +349,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
     ]
 
     private var renderContext: AVVideoCompositionRenderContext?
-    let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+    let ciContext = SharedRenderContext.context
     let cacheLock = NSLock()
     let personSegmenter = PersonSegmenter()
     let faceTracker = FaceTracker()
