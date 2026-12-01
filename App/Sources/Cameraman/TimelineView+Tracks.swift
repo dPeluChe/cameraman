@@ -151,13 +151,21 @@ extension TimelineView {
                             } else {
                                 mutedTracks.insert(track.kind)
                             }
-                        }
+                        },
+                        voiceIsolation: voiceIsolationControl(for: track.kind)
                     )
                     .padding(.leading, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: trackHeight)
                     .contentShape(Rectangle())
                     .contextMenu {
+                        if track.kind == .micAudio {
+                            Toggle("Voice Isolation", isOn: Binding(
+                                get: { editor.project.micVoiceIsolation },
+                                set: { _ in toggleVoiceIsolation() }
+                            ))
+                            .disabled(editor.isIsolatingVoice)
+                        }
                         if let trackId = track.engineTrackId {
                             Button("Move Row Up") {
                                 Task { _ = await editor.moveVideoTrack(trackId: trackId, up: true) }
@@ -237,5 +245,15 @@ extension TimelineView {
                 }
             }
         }
+    }
+
+    func voiceIsolationControl(for kind: TimelineTrackKind) -> (isOn: Bool, isWorking: Bool, toggle: () -> Void)? {
+        guard kind == .micAudio else { return nil }
+        return (editor.project.micVoiceIsolation, editor.isIsolatingVoice, { toggleVoiceIsolation() })
+    }
+
+    func toggleVoiceIsolation() {
+        let on = !editor.project.micVoiceIsolation
+        Task { _ = await editor.setMicVoiceIsolation(on) }
     }
 }

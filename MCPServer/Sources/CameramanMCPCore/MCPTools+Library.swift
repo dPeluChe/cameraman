@@ -24,9 +24,20 @@ extension MCPTools {
         let projectId = try args.uuid("projectId")
         let name = args.optStr("name")
         let tags = args.optStrArray("tags")
-        guard name != nil || tags != nil else { throw MCPToolError("Pass name and/or tags.") }
+        let voiceIsolation = args.optBool("voiceIsolation")
+        guard name != nil || tags != nil || voiceIsolation != nil else {
+            throw MCPToolError("Pass name, tags and/or voiceIsolation.")
+        }
         if let name { try await ProjectLibrary.shared.renameProject(projectId: projectId, to: name) }
         if let tags { try await ProjectLibrary.shared.setTags(projectId: projectId, tags: tags) }
+        if let voiceIsolation {
+            if voiceIsolation {
+                let project = try await loadProject(args)
+                let directory = try await ProjectLibrary.shared.getProjectDirectory(projectId: projectId)
+                try await VoiceIsolation.prepare(for: project, in: directory)
+            }
+            _ = try await mutate(args) { await $0.setMicVoiceIsolation(voiceIsolation) }
+        }
         return "Updated project \(projectId)"
     }
 

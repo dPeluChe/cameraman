@@ -153,6 +153,8 @@ struct TimelineTrackLabelView: View {
     let isMuted: Bool
     let volumeBinding: Binding<Float>?
     let onToggleMute: () -> Void
+    /// Mic row only: voice isolation state and its toggle.
+    var voiceIsolation: (isOn: Bool, isWorking: Bool, toggle: () -> Void)?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -178,6 +180,24 @@ struct TimelineTrackLabelView: View {
                     .controlSize(.mini)
                     .opacity(isMuted ? 0.4 : 1.0)
                     .help(String(format: "Volume: %.1fx", binding.wrappedValue))
+            }
+
+            if let voiceIsolation {
+                if voiceIsolation.isWorking {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Button(action: voiceIsolation.toggle) {
+                        Image(systemName: voiceIsolation.isOn ? "person.wave.2.fill" : "person.wave.2")
+                            .font(.caption2)
+                            .foregroundStyle(voiceIsolation.isOn ? Color.accentColor : .secondary)
+                            .frame(width: 18, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(voiceIsolation.isOn
+                        ? "Voice Isolation is on: only the voice plays. Click to hear the original"
+                        : "Voice Isolation: keep only the voice (noise, keyboard and room hum removed)")
+                }
             }
         }
     }

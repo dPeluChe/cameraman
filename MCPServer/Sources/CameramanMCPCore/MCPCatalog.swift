@@ -48,11 +48,12 @@ extension MCPTools {
                  required: ["projectId"]),
 
             tool("update_project",
-                 "Rename a project and/or replace its tags (metadata only; not for timeline edits). Pass only what changes.",
+                 "Rename a project, replace its tags, or turn the mic's voice isolation on or off (not for timeline edits). Pass only what changes.",
                  properties: [
                     "projectId": str("Project UUID"),
                     "name": str("New name"),
-                    "tags": array("Replacement tag strings (replaces all existing tags)")
+                    "tags": array("Replacement tag strings (replaces all existing tags)"),
+                    "voiceIsolation": bool("Mic track: keep only the voice (background noise, keyboard, room hum removed) in preview and export. Made once on this Mac, about a second per minute")
                  ],
                  required: ["projectId"]),
 

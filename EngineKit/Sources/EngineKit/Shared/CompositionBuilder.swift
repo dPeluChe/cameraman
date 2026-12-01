@@ -142,7 +142,7 @@ public struct CompositionBuilder {
         let micAudioTrack = try await buildRecordingAudioTrack(
             into: composition,
             clips: primaryClips,
-            audioPath: project.primarySources?.audio?.mic?.path,
+            audioPath: VoiceIsolation.micPath(for: project, in: resolver.projectDirectory),
             trackLabel: "mic audio",
             resolver: resolver,
             resolveSources: resolveSources,

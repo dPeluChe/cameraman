@@ -165,6 +165,17 @@ public actor EditorModel {
         return .success(project)
     }
 
+    /// Turn the mic's voice isolation on or off. The clean copy is made by `VoiceIsolation.prepare` first; until it
+    /// exists the original mic plays.
+    public func setMicVoiceIsolation(_ on: Bool) -> EditorResult {
+        guard project.primarySources?.audio?.mic != nil else {
+            return .failure(.insufficientMedia)
+        }
+        project.micVoiceIsolation = on
+        project.updatedAt = Date()
+        return .success(project)
+    }
+
     /// Draw a video track under or over the camera
     public func setTrackBelowCamera(trackId: UUID, belowCamera: Bool) -> EditorResult {
         guard let index = project.timeline.tracks.firstIndex(where: { $0.id == trackId }) else {
