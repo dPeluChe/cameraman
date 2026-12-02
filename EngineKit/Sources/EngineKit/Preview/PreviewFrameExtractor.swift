@@ -38,7 +38,7 @@ extension PreviewEngine {
         }
 
         let cmTime = CMTime(seconds: time, preferredTimescale: 600)
-        let image = try assetImageGenerator.copyCGImage(at: cmTime, actualTime: nil)
+        let image = try await FrameGrab.image(assetImageGenerator, at: cmTime, timeout: 10)
 
         // Render overlays on the frame
         let imageWithOverlays = try await renderOverlays(on: image, at: time, project: project)
@@ -84,7 +84,7 @@ extension PreviewEngine {
 
             // Use tolerance for faster thumbnail generation
             do {
-                let image = try assetImageGenerator.copyCGImage(at: cmTime, actualTime: nil)
+                let image = try await FrameGrab.image(assetImageGenerator, at: cmTime)
                 thumbnails.append((time, image))
             } catch {
                 // Skip failed thumbnails or retry

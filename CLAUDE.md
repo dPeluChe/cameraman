@@ -143,6 +143,7 @@ Shared/         - HeadlessPage (off-screen page with per-step deadlines, for ren
                 - SharedRenderContext (one Metal CIContext, no intermediate cache, for the compositor and GIF export)
                 - VoiceIsolation (AUSoundIsolation on the mic, rendered once into cache/voice/, read while the switch is on)
                 - MediaConverter + ProjectLibrary.stageMedia (rewraps files macOS can't open into .mov with ffmpeg)
+                - FrameGrab (AVAssetImageGenerator reads with a deadline and cancellation; use it for every frame read)
 
 Infrastructure/ - Logging (LoggingSystem), crash reporting (CrashReporter)
 

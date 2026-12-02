@@ -276,7 +276,7 @@ public actor ThumbnailCache {
         let cmTime = CMTime(seconds: time, preferredTimescale: 600)
 
         do {
-            let (cgImage, _) = try await imageGenerator.image(at: cmTime)
+            let cgImage = try await FrameGrab.image(imageGenerator, at: cmTime)
             let imageData = try cgImage.pngData()
             return CachedThumbnail(time: time, imageData: imageData, width: cgImage.width, height: cgImage.height)
         } catch {
