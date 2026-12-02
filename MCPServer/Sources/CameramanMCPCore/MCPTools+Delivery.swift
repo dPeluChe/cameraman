@@ -49,7 +49,8 @@ extension MCPTools {
         if preset.id == "animated_gif" {
             jobId = try await engine.exportGIF(
                 projectId: projectId, preset: preset,
-                options: ExportOptions(outputFilename: filename, gifOptions: .default)
+                options: ExportOptions(burnCaptions: burnCaptions, outputFilename: filename, gifOptions: .default,
+                                       includeSubtitles: includeSubtitles)
             )
         } else {
             jobId = try await engine.export(

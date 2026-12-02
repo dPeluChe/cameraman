@@ -74,8 +74,8 @@ public enum MediaConverter {
             // The picture copies but the sound doesn't play (Vorbis, Opus, DTS): AAC.
             input + ["-c:v", "copy", "-tag:v", "hvc1", "-c:a", "aac", "-b:a", "256k"],
             input + ["-c:v", "copy", "-c:a", "aac", "-b:a", "256k"],
-            // Neither: the hardware encoder. 8-bit 4:2:0 so every Mac decodes it.
-            input + ["-c:v", "h264_videotoolbox", "-q:v", "70", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k"]
+            // Neither: the hardware encoder. 8-bit 4:2:0 so every Mac decodes it; a bitrate, as -q:v is Apple silicon only.
+            input + ["-c:v", "h264_videotoolbox", "-b:v", "12M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k"]
         ]
         for arguments in attempts {
             try Task.checkCancellation()

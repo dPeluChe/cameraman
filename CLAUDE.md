@@ -96,7 +96,8 @@ Preview/        - Playback with edits applied (PreviewEngine)
                 - Zoom rendering (applyZoom, applyZoomTransform in PreviewRenderer)
 
 Export/         - Async video rendering (ExportEngine, VideoExportSession)
-                - GIF export (GIFExportSession via CGImageDestination)
+                - GIF export (GIFExportSession): the video export at the GIF's size and fps (no audio), then ffmpeg
+                  palettegen/paletteuse; ImageIO (keeps every frame until finalize) only without ffmpeg
                 - Presets: web_1080_h264, portrait, HEVC, animated_gif
                 - Per-track audio/video mute state in exports
                 - Loudness/: LoudnessMeter (BS.1770 LUFS, true peak), PeakLimiter, LoudnessNormalizer (second pass on the
