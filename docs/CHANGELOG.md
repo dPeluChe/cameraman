@@ -153,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the new landing repo.
 
 ### Fixed
+- **Imported clips end when they end** — a video clip on its own row kept showing its last frame over the whole picture until the end of the video, in exports, GIFs and playback.
 - **GIF export** — a GIF now shows the whole video like an MP4 does (camera, layout, zoom, overlays, subtitles), plays at its real speed (15 fps played 11% fast), keeps the canvas shape, and uses about 200 MB instead of 2.4 GB for a one-minute GIF. Colors come from one palette for the whole GIF.
 - **Converting files on Intel Macs** — the last-resort conversion of an imported file asked the video encoder for a quality level only Apple silicon offers; it now asks for a bitrate.
 - **A stuck video can't freeze the editor** — reading a frame for a thumbnail, the project card or the preview gives up after a few seconds instead of waiting forever on a file macOS can't read.

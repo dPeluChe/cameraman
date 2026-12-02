@@ -240,6 +240,10 @@ public class MaskedVideoCompositionInstruction: NSObject, AVVideoCompositionInst
             clipWindows.first { time >= $0.start && time <= $0.end }
         }
 
+        func isActive(at time: TimeInterval) -> Bool {
+            window(at: time) != nil
+        }
+
         /// Placement for the clip active at `time` (nil = fullscreen aspect-fit).
         func position(at time: TimeInterval) -> CGRect? {
             window(at: time)?.position
@@ -666,7 +670,8 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
 
         for source in instruction.videoOverlays
         where (source.belowCamera && instruction.leavesRoomUnderCamera) == belowCamera {
-            guard let buffer = request.sourceFrame(byTrackID: source.trackID) else { continue }
+            // Past a track's last clip, readers keep handing over its last frame.
+            guard source.isActive(at: time), let buffer = request.sourceFrame(byTrackID: source.trackID) else { continue }
 
             var overlayImage = CIImage(cvPixelBuffer: buffer)
             let extent = overlayImage.extent
