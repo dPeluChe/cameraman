@@ -103,7 +103,8 @@ final class SideBySideLayoutTests: XCTestCase {
         let cameraID = try addTrack(from: camera, to: composition)
         let overlaySources = try overlay.map {
             [MaskedVideoCompositionInstruction.VideoOverlaySource(
-                trackID: try addTrack(from: $0.url, to: composition), opacity: 1, belowCamera: $0.belowCamera
+                trackID: try addTrack(from: $0.url, to: composition), opacity: 1,
+                clipWindows: [.init(start: 0, end: 1, position: nil)], belowCamera: $0.belowCamera
             )]
         } ?? []
         let position = try XCTUnwrap(layout.camera)
