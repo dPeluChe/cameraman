@@ -236,22 +236,9 @@ public class MaskedVideoCompositionInstruction: NSObject, AVVideoCompositionInst
             self.belowCamera = belowCamera
         }
 
-        private func window(at time: TimeInterval) -> ClipWindow? {
-            clipWindows.first { time >= $0.start && time <= $0.end }
-        }
-
-        func isActive(at time: TimeInterval) -> Bool {
-            window(at: time) != nil
-        }
-
-        /// Placement for the clip active at `time` (nil = fullscreen aspect-fit).
-        func position(at time: TimeInterval) -> CGRect? {
-            window(at: time)?.position
-        }
-
-        /// Effects for the clip active at `time`.
-        func adjustments(at time: TimeInterval) -> [AdjustmentConfig] {
-            window(at: time)?.adjustments ?? []
+        /// Half-open like `CMTimeRange`: at a cut the next clip owns the frame, and a clip's end shows nothing of it.
+        func window(at time: TimeInterval) -> ClipWindow? {
+            clipWindows.first { time >= $0.start && time < $0.end }
         }
     }
 
@@ -671,7 +658,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         for source in instruction.videoOverlays
         where (source.belowCamera && instruction.leavesRoomUnderCamera) == belowCamera {
             // Past a track's last clip, readers keep handing over its last frame.
-            guard source.isActive(at: time), let buffer = request.sourceFrame(byTrackID: source.trackID) else { continue }
+            guard let window = source.window(at: time), let buffer = request.sourceFrame(byTrackID: source.trackID) else { continue }
 
             var overlayImage = CIImage(cvPixelBuffer: buffer)
             let extent = overlayImage.extent
@@ -680,7 +667,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
             // Target rect: the active clip's normalized placement (y from top,
             // flipped into CI bottom-up space) or the full canvas.
             let targetRect: CGRect
-            if let pos = source.position(at: time) {
+            if let pos = window.position {
                 targetRect = CGRect(
                     x: pos.origin.x * renderSize.width,
                     y: (1.0 - pos.origin.y - pos.height) * renderSize.height,
@@ -700,7 +687,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
                 .cropped(to: canvasRect)
 
             // Per-clip effects (sepia, B&W, brightness, blur…) on the overlay itself.
-            let clipAdjustments = source.adjustments(at: time)
+            let clipAdjustments = window.adjustments
             if !clipAdjustments.isEmpty {
                 overlayImage = AdjustmentRenderer.applyClip(clipAdjustments, to: overlayImage, at: time, extent: canvasRect)
             }

@@ -59,7 +59,7 @@ final class VideoOverlayWindowTests: XCTestCase {
         var greenAfterWindow = 0
         while let sample = output.copyNextSampleBuffer() {
             let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-            guard time > 0.6, let pixels = CMSampleBufferGetImageBuffer(sample),
+            guard time >= 0.5, let pixels = CMSampleBufferGetImageBuffer(sample),
                   let image = SharedRenderContext.context.createCGImage(CIImage(cvPixelBuffer: pixels), from: CGRect(origin: .zero, size: canvas))
             else { continue }
             if MotionTestSupport.pixel(image, x: 160, y: 90).g > 200 { greenAfterWindow += 1 }
@@ -71,6 +71,17 @@ final class VideoOverlayWindowTests: XCTestCase {
         let after = try await center(1.5)
         XCTAssertGreaterThan(after.r, 200, "the screen after the clip ends")
         XCTAssertLessThan(after.g, 60, "no frozen last frame of the clip")
+    }
+
+    func testAtACutTheNextClipOwnsTheFrame() {
+        let left = CGRect(x: 0, y: 0, width: 0.5, height: 1)
+        let right = CGRect(x: 0.5, y: 0, width: 0.5, height: 1)
+        let source = MaskedVideoCompositionInstruction.VideoOverlaySource(trackID: 1, opacity: 1, clipWindows: [
+            .init(start: 0, end: 0.5, position: left), .init(start: 0.5, end: 1, position: right)
+        ])
+        XCTAssertEqual(source.window(at: 0.4)?.position, left)
+        XCTAssertEqual(source.window(at: 0.5)?.position, right)
+        XCTAssertNil(source.window(at: 1), "nothing at the last clip's end")
     }
 
     private func addTrack(_ url: URL, to composition: AVMutableComposition, at time: CMTime) async throws -> CMPersistentTrackID {
