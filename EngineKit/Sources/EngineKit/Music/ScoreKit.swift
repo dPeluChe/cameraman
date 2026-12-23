@@ -556,7 +556,7 @@ enum ScoreKit {
       const { duration } = options;
       const count = style ? Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2), Math.floor(duration / 45))) : 1;
       const starts = Array.from({ length: count }, (_, i) => Math.round(i * duration / count / SEAM) * SEAM);
-      // The longest voice in the styles is two bars and its release.
+      // The longest voice in the styles is two bars and its release. None goes below 48 bpm unless asked to.
       const lead = Math.ceil((480 / (options.bpm ?? 48) + 8) / SEAM) * SEAM;
       const parts = await Promise.all(starts.map((from, i) =>
         segment(request, from, i + 1 < count ? starts[i + 1] + CROSSFADE : duration, lead)));

@@ -51,7 +51,8 @@ extension ScoreKit {
       const bells = m.bus({ gain: 0.5, reverb: 0.8, delay: 0.35, highpass: 500, lowpass: 3800, pan: 0.15 });
       const low = m.bus({ gain: 0.7, lowpass: 200 });
       const figure = motif(m);
-      const at = form(['still', 'open', 'away', 'open']);
+      // A short piece has no time to wait for the melody.
+      const at = form(m.duration < m.bar * 16 ? ['open', 'away'] : ['still', 'open', 'away', 'open']);
       let phrase = [];
       m.bars((t, bar) => {
         const { place, part } = at(bar);
@@ -236,8 +237,9 @@ extension ScoreKit {
       const piano = m.bus({ gain: 0.5, reverb: 0.6, highpass: 160, lowpass: 2600 });
       const figure = motif(m);
       // Shorter pieces climb faster, so they reach the full part too.
-      const plan = m.duration < 40 ? ['pulse', 'full'] : ['calm', 'pulse', 'full', 'dark', 'pulse', 'full'];
-      const at = form(plan, m.duration < 20 ? 2 : m.duration < 100 ? 4 : 8);
+      const total = m.duration / m.bar;
+      const plan = total < 10 ? ['pulse', 'full'] : ['calm', 'pulse', 'full', 'dark', 'pulse', 'full'];
+      const at = form(plan, total < 5 ? 2 : total < 24 ? 4 : 8);
       m.impact(0.1, { vel: 0.6, bus: drums });
       m.bars((t, bar) => {
         const { index, place, part, next, last } = at(bar);
@@ -254,7 +256,7 @@ extension ScoreKit {
         if (m.active(t, 0.3)) m.strings([m.degree(degree, 2)], t, breath ? span - 0.3 : span, { vel: 0.5, bus: low, attack: 0.9, release: breath ? 0.5 : 1.6 });
         if (part === 'calm' || part === 'dark') {
           [0, 1, 2, 1].forEach((voice, i) => m.keys(chord[voice] + 12, t + m.beat * (i * 2 + m.random() * 0.03), m.beat * 1.8, { vel: m.vary(0.3, 0.15), bus: piano, decay: 3, pan: i % 2 ? 0.25 : -0.25 }));
-        } else if (m.active(t, 0.42)) {
+        } else if (m.active(t, 0.42) || m.active(t + m.bar, 0.42)) {
           const accents = index % 2 ? 4 : 3;
           m.steps(t, breath ? 13 : 16, 0.5, (when, i) => m.bass(m.degree(degree + (i % 8 === 6 ? 4 : 0), 2), when, m.beat * 0.34, { vel: (i % 8) % accents ? 0.27 : 0.43, bus: low }));
         }

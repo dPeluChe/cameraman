@@ -72,7 +72,7 @@ final class MusicRendererTests: XCTestCase {
             let gap = range.reduce(Float(0)) { $0 + pow(joined[$1] - whole[$1], 2) }
             return (gap / range.reduce(Float(0)) { $0 + pow(whole[$1], 2) }).squareRoot()
         }
-        // Halves meet at 44 or 48 s. What differs is vinyl and drum noise, which is random anyway.
+        // Halves meet at 48 s. What differs is vinyl and drum noise, which is random anyway.
         for start in [20.0, 43.5, 47.5, 60] {
             let gap = difference(from: start, to: start + 1)
             XCTAssertLessThan(gap, 0.25, "at \(start) s")
