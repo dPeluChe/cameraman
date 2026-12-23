@@ -34,6 +34,7 @@ enum ScoreKit {
       constructor(ctx, options) {
         this.ctx = ctx;
         this.duration = options.duration;
+        this.offset = options.offset ?? 0;
         this.intensity = options.intensity ?? 0.5;
         this.seed = Math.abs(options.seed ?? 1);
         this.random = seeded(options.seed ?? 1);
@@ -42,19 +43,13 @@ enum ScoreKit {
         this.plucks = new Map();
         this.previous = null;
 
-        const fadeOut = Math.min(3, this.duration * 0.1);
-        const fade = ctx.createGain();
-        fade.gain.setValueAtTime(0, 0);
-        fade.gain.linearRampToValueAtTime(1, Math.min(0.8, this.duration * 0.1));
-        fade.gain.setValueAtTime(1, this.duration - fadeOut);
-        fade.gain.linearRampToValueAtTime(0, this.duration);
         const limiter = ctx.createDynamicsCompressor();
         limiter.threshold.value = -14;
         limiter.ratio.value = 4;
         limiter.attack.value = 0.01;
         limiter.release.value = 0.25;
         this.master = ctx.createGain();
-        this.master.connect(limiter).connect(fade).connect(ctx.destination);
+        this.master.connect(limiter).connect(ctx.destination);
 
         this.noiseBuffer = this.buffer(2, 1, data => { for (let i = 0; i < data.length; i++) data[i] = this.random() * 2 - 1; });
         this.reverbSend = ctx.createConvolver();
@@ -160,12 +155,15 @@ enum ScoreKit {
 
       // Routing
 
-      /** A mix channel. gain, pan -1..1, lowpass and highpass in Hz, reverb and delay sends 0-1. */
-      bus({ gain = 1, pan = 0, lowpass, highpass, reverb = 0, delay = 0 } = {}) {
+      /** A mix channel. gain, pan -1..1, lowpass and highpass in Hz, reverb and delay sends 0-1.
+          warmth 0-1 rounds peaks like tape; wow 0-1 drifts the pitch like a worn one. */
+      bus({ gain = 1, pan = 0, lowpass, highpass, reverb = 0, delay = 0, warmth = 0, wow = 0 } = {}) {
         const ctx = this.ctx;
         const input = ctx.createGain();
         input.gain.value = gain;
         let tail = input;
+        if (wow) tail = tail.connect(this.drift(wow));
+        if (warmth) tail = tail.connect(this.saturator(warmth));
         if (highpass) tail = tail.connect(this.filter('highpass', highpass));
         if (lowpass) tail = tail.connect(this.filter('lowpass', lowpass));
         const panner = ctx.createStereoPanner();
@@ -180,6 +178,29 @@ enum ScoreKit {
         send(reverb, this.reverbSend);
         send(delay, this.delaySend);
         return input;
+      }
+
+      saturator(amount) {
+        const node = this.ctx.createWaveShaper();
+        const drive = 1 + amount * 3;
+        node.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * drive) / drive);
+        node.oversample = '2x';
+        return node;
+      }
+
+      /** Rates divide SEAM, so the drift is at the same point in every segment. */
+      drift(amount) {
+        const node = this.ctx.createDelay(0.05);
+        node.delayTime.value = 0.012;
+        for (const [rate, seconds] of [[0.5, 0.0011], [1.25, 0.00025]]) {
+          const lfo = this.ctx.createOscillator();
+          const depth = this.ctx.createGain();
+          lfo.frequency.value = rate;
+          depth.gain.value = seconds * amount;
+          lfo.connect(depth).connect(node.delayTime);
+          lfo.start();
+        }
+        return node;
       }
 
       /** A bus input offset in the stereo field, for one voice. */
@@ -203,7 +224,7 @@ enum ScoreKit {
       // Instruments: pitch is 'A3' or a MIDI number, a chord an array of them. All take { vel, bus }.
 
       pad(chord, t, dur, { vel = 0.5, bus = this.mix, attack = 1.6, release = 2.4, cutoff = 900, wave = 'sawtooth', spread = 7 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const end = t + dur + release;
           const amp = this.envelope(t, attack, 0, 1, dur, release, vel / Math.sqrt(chord.length) * 0.5);
           amp.connect(bus);
@@ -221,7 +242,7 @@ enum ScoreKit {
       }
 
       strings(chord, t, dur, { vel = 0.5, bus = this.mix, attack = 0.7, release = 1.6, cutoff = 2200 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const end = t + dur + release;
           const filter = this.filter('lowpass', cutoff, 0.4);
           const amp = this.envelope(t, attack, 0, 1, dur, release, vel / Math.sqrt(chord.length) * 0.4);
@@ -243,7 +264,7 @@ enum ScoreKit {
 
       /** Electric piano: two FM pairs, a soft body and a short bright tine. */
       keys(pitch, t, dur, { vel = 0.5, bus = this.mix, decay = 1.8, pan = 0 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const frequency = hz(this.midi(pitch));
           const end = t + dur + 0.3;
           const amp = this.envelope(t, 0.004, decay, 0.15, dur, 0.3, vel * 0.42);
@@ -268,7 +289,7 @@ enum ScoreKit {
 
       /** Plucked string (Karplus-Strong): guitar or harp depending on the register. */
       pluck(pitch, t, { vel = 0.5, bus = this.mix, damping = 0.5, pan = 0 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const midi = Math.round(this.midi(pitch));
           const source = this.ctx.createBufferSource();
           source.buffer = this.pluckBuffer(midi, damping);
@@ -282,7 +303,7 @@ enum ScoreKit {
       }
 
       bass(pitch, t, dur, { vel = 0.5, bus = this.mix, cutoff = 420 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const frequency = hz(this.midi(pitch));
           const end = t + dur + 0.08;
           const filter = this.filter('lowpass', cutoff);
@@ -295,7 +316,7 @@ enum ScoreKit {
       }
 
       bell(pitch, t, { vel = 0.5, bus = this.mix, decay = 3 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const frequency = hz(this.midi(pitch));
           const end = t + decay;
           const amp = this.decay(t, end, vel * 0.16, 0.0001, 0.004);
@@ -311,7 +332,7 @@ enum ScoreKit {
       }
 
       kick(t, { vel = 0.8, bus = this.mix, low = 54 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const end = t + 0.34;
           const voice = this.oscillator('sine', 130, t, end);
           voice.frequency.exponentialRampToValueAtTime(low, t + 0.1);
@@ -323,7 +344,7 @@ enum ScoreKit {
       }
 
       snare(t, { vel = 0.5, bus = this.mix, tone = 1700 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           this.burst(t, 0.18, this.filter('bandpass', tone, 0.8), vel * 0.8, bus);
           const end = t + 0.1;
           const amp = this.decay(t, end, vel * 0.3);
@@ -333,16 +354,16 @@ enum ScoreKit {
       }
 
       hat(t, { vel = 0.3, bus = this.mix, open = false } = {}) {
-        this.later(t, () => this.burst(t, open ? 0.22 : 0.05, this.filter('highpass', 7500), vel * 0.5, bus));
+        this.later(t, t => this.burst(t, open ? 0.22 : 0.05, this.filter('highpass', 7500), vel * 0.5, bus));
       }
 
       shaker(t, { vel = 0.3, bus = this.mix } = {}) {
-        this.later(t, () => this.burst(t, 0.07, this.filter('bandpass', 5200, 1.2), vel * 0.5, bus, 0.018));
+        this.later(t, t => this.burst(t, 0.07, this.filter('bandpass', 5200, 1.2), vel * 0.5, bus, 0.018));
       }
 
       /** A low hit to mark a moment. */
       impact(t, { vel = 0.8, bus = this.mix } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const end = t + 2.2;
           const voice = this.oscillator('sine', 72, t, end);
           voice.frequency.exponentialRampToValueAtTime(34, t + 1.1);
@@ -355,7 +376,7 @@ enum ScoreKit {
 
       /** Filtered noise that swells over `dur`, to lead into a section. */
       riser(t, dur, { vel = 0.3, bus = this.mix } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const end = t + dur;
           const filter = this.filter('bandpass', 300, 1.5);
           filter.frequency.exponentialRampToValueAtTime(6000, end);
@@ -370,7 +391,7 @@ enum ScoreKit {
 
       /** Vinyl surface: hiss with optional `crackle` clicks, over a whole span. */
       vinyl(t, dur, { vel = 0.5, bus = this.mix, crackle = 0 } = {}) {
-        this.later(t, () => {
+        this.later(t, t => {
           const end = t + dur;
           const source = this.ctx.createBufferSource();
           source.buffer = this.buffer(6, 2, data => {
@@ -384,10 +405,10 @@ enum ScoreKit {
           const gain = this.ctx.createGain();
           gain.gain.value = vel * 0.25;
           source.connect(filter).connect(gain).connect(bus);
-          source.start(t);
+          source.start(Math.max(0, t));
           source.stop(end);
           this.retire(end, source, filter, gain);
-        });
+        }, true);
       }
 
       // Building blocks
@@ -465,8 +486,10 @@ enum ScoreKit {
         const rate = this.ctx.sampleRate;
         const period = Math.max(2, Math.round(rate / hz(midi)));
         const ring = new Float32Array(period);
+        // Its own dice: a string must sound the same in every segment.
+        const random = seeded(this.seed * 131 + midi);
         let last = 0;
-        for (let i = 0; i < period; i++) { last += ((this.random() * 2 - 1) - last) * 0.6; ring[i] = last; }
+        for (let i = 0; i < period; i++) { last += ((random() * 2 - 1) - last) * 0.6; ring[i] = last; }
         const loss = 0.5 * (1 - 0.0016 * (1 - damping) - 0.008 * damping);
         const seconds = Math.min(3.5, 1.2 + 110 / hz(midi) * 4);
         const buffer = this.buffer(seconds, 1, data => {
@@ -482,7 +505,11 @@ enum ScoreKit {
 
       // Scheduling: thousands of idle nodes slow every render quantum, so a voice exists only near its time.
 
-      later(t, build) { if (t < this.duration) this.queue.push({ t, build }); }
+      /** `held` keeps a voice that began before this segment and still sounds in it. */
+      later(t, build, held = false) {
+        const at = t - this.offset;
+        if (t < this.duration && (at >= 0 || held)) this.queue.push({ t: at, build: () => build(at) });
+      }
 
       retire(end, ...nodes) { for (const node of nodes) this.live.push({ end, node }); }
 
@@ -493,10 +520,16 @@ enum ScoreKit {
     }
 
     const WINDOW = 4;
+    /** Segments start on multiples of this many seconds. */
+    const SEAM = 4;
+    const CROSSFADE = 0.05;
 
-    async function render({ code, style, options, sampleRate }) {
-      const ctx = new OfflineAudioContext(2, Math.round(options.duration * sampleRate), sampleRate);
-      const kit = new Kit(ctx, options);
+    /** Renders `from` to `to` in whole seconds, after `lead` seconds that settle the reverb and the notes still sounding. */
+    async function segment({ code, style, options, sampleRate }, from, to, lead) {
+      const offset = Math.max(0, from - lead);
+      const length = to - offset;
+      const ctx = new OfflineAudioContext(2, Math.round(length * sampleRate), sampleRate);
+      const kit = new Kit(ctx, { ...options, offset });
       Math.random = kit.random;
       if (style) {
         if (!Score.styles[style]) throw new Error(`Unknown style '${style}'`);
@@ -506,24 +539,85 @@ enum ScoreKit {
       }
       kit.queue.sort((a, b) => a.t - b.t);
       kit.flush(0, WINDOW * 2);
-      for (let at = WINDOW; at < options.duration - 0.1; at += WINDOW) {
+      for (let at = WINDOW; at < length - 0.1; at += WINDOW) {
         ctx.suspend(at).then(() => { kit.flush(at, at + WINDOW * 2); ctx.resume(); });
       }
       const rendered = await ctx.startRendering();
-      const left = rendered.getChannelData(0), right = rendered.getChannelData(1);
-      let peak = 0, power = 0;
-      for (let i = 0; i < left.length; i++) {
-        peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
-        power += left[i] * left[i] + right[i] * right[i];
+      const skip = Math.round((from - offset) * sampleRate);
+      return { channels: [0, 1].map(c => rendered.getChannelData(c).subarray(skip)) };
+    }
+
+    /** Each segment renders on its own thread. A custom score can hold a note for any time, so it stays whole. */
+    async function render(request) {
+      const { style, options, sampleRate } = request;
+      const { duration } = options;
+      const count = style ? Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2), Math.floor(duration / 45))) : 1;
+      const starts = Array.from({ length: count }, (_, i) => Math.round(i * duration / count / SEAM) * SEAM);
+      // The longest voice in the styles is two bars and its release.
+      const lead = Math.ceil((480 / (options.bpm ?? 48) + 8) / SEAM) * SEAM;
+      const parts = await Promise.all(starts.map((from, i) =>
+        segment(request, from, i + 1 < count ? starts[i + 1] + CROSSFADE : duration, lead)));
+
+      const total = Math.round(duration * sampleRate);
+      const overlap = Math.round(CROSSFADE * sampleRate);
+      const channels = [0, 1].map(c => {
+        if (count === 1) return parts[0].channels[c];
+        const out = new Float32Array(total);
+        parts.forEach((part, p) => {
+          const data = part.channels[c], at = Math.round(starts[p] * sampleRate);
+          const head = p ? overlap : 0, end = Math.min(data.length, total - at);
+          for (let i = 0; i < head; i++) out[at + i] = out[at + i] * (1 - i / head) + data[i] * (i / head);
+          out.set(data.subarray(head, end), at + head);
+        });
+        return out;
+      });
+      finish(channels, duration, sampleRate);
+      Score.channels = channels;
+      return channels[0].length;
+    }
+
+    /** Fades the ends and sets the level: same loudness for every score, so one clip volume suits them all. */
+    function finish(channels, duration, sampleRate) {
+      const fadeIn = Math.min(0.8, duration * 0.1) * sampleRate, fadeOut = Math.min(3, duration * 0.1) * sampleRate;
+      let peak = 0;
+      for (const data of channels) {
+        const length = data.length;
+        for (let i = 0; i < fadeIn; i++) data[i] *= i / fadeIn;
+        for (let i = Math.max(0, Math.ceil(length - fadeOut)); i < length; i++) data[i] *= (length - i) / fadeOut;
+        for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(data[i]));
       }
-      if (!isFinite(power)) throw new Error('The score produced invalid audio.');
+      if (!isFinite(peak)) throw new Error('The score produced invalid audio.');
       if (peak <= 0.0005) throw new Error('The score made no sound.');
-      const loudness = Math.sqrt(power / (2 * left.length));
-      // Same level across scores, so one clip volume suits them all.
-      const scale = Math.min(0.89 / peak, 0.16 / loudness);
-      for (let i = 0; i < left.length; i++) { left[i] *= scale; right[i] *= scale; }
-      Score.channels = [left, right];
-      return left.length;
+      const scale = Math.min(0.84 / peak, 10 ** ((TARGET_LUFS - loudness(channels, sampleRate)) / 20));
+      for (const data of channels) for (let i = 0; i < data.length; i++) data[i] *= scale;
+    }
+
+    const TARGET_LUFS = -16;
+
+    /** Integrated loudness (BS.1770, coefficients for 48 kHz), in blocks of 400 ms that do not overlap. */
+    function loudness(channels, sampleRate) {
+      const size = Math.round(sampleRate * 0.4);
+      const blocks = new Float64Array(Math.ceil(channels[0].length / size));
+      for (const data of channels) {
+        let a1 = 0, a2 = 0, b1 = 0, b2 = 0, block = 0, left = size, sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const a = data[i] + 1.69065929318241 * a1 - 0.73248077421585 * a2;
+          const shelf = 1.53512485958697 * a - 2.69169618940638 * a1 + 1.19839281085285 * a2;
+          a2 = a1; a1 = a;
+          const b = shelf + 1.99004745483398 * b1 - 0.99007225036621 * b2;
+          const out = b - 2 * b1 + b2;
+          b2 = b1; b1 = b;
+          sum += out * out;
+          if (--left === 0) { blocks[block++] += sum / size; sum = 0; left = size; }
+        }
+        if (block < blocks.length) blocks[block] += sum / (size - left || size);
+      }
+      const level = power => -0.691 + 10 * Math.log10(power);
+      const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+      const heard = Array.from(blocks).filter(power => power > 0 && level(power) > -70);
+      if (!heard.length) return level(mean(Array.from(blocks)) || 1e-9);
+      const gate = level(mean(heard)) - 10;
+      return level(mean(heard.filter(power => level(power) > gate)));
     }
 
     /** One stretch of the rendered audio as base64: left samples then right, Float32. */

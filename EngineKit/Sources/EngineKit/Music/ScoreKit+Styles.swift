@@ -56,29 +56,52 @@ extension ScoreKit {
     };
 
     Score.styles.lofi = (m, options) => {
-      const steps = setup(m, options, 74, ['D dorian', 'A minor', 'G dorian', 'F major'], [[0, 3, 5, 4], [1, 4, 0, 5], [0, 5, 3, 4]]);
-      const keys = m.bus({ gain: 0.85, lowpass: 2400, highpass: 140, reverb: 0.22, pan: -0.08 });
-      const drums = m.bus({ gain: 0.7, lowpass: 5200, reverb: 0.05 });
-      const low = m.bus({ gain: 0.8, lowpass: 320 });
+      const loops = [[0, 3, 5, 4], [1, 4, 0, 5], [0, 5, 3, 4]];
+      const verse = setup(m, options, 74, ['D dorian', 'A minor', 'G dorian', 'F major'], loops);
+      const bridge = m.pick([[3, 4, 2, 5], [5, 4, 3, 1], [3, 2, 1, 4]]);
+      const keys = m.bus({ gain: 0.9, lowpass: 2600, highpass: 140, reverb: 0.22, pan: -0.08, warmth: 0.5, wow: 1 });
+      const drums = m.bus({ gain: 0.72, lowpass: 5600, reverb: 0.05, warmth: 0.4 });
+      const low = m.bus({ gain: 0.8, lowpass: 340, warmth: 0.3 });
       const air = m.bus({ gain: 0.6 });
       const figure = motif(m);
-      m.vinyl(0, m.duration, { vel: 0.5, bus: air });
+      m.vinyl(0, m.duration, { vel: 0.5, bus: air, crackle: 0.5 });
       const swing = 0.17;
+      const late = () => m.random() * 0.012;
+      // Second chord of the bar and second kick, in beats.
+      const comps = [[2.5, 0.3], [1.5, 0.4], [3.5, 0.12]];
+      const kicks = [[0, 2.5], [0, 1.75, 2.5], [0, 2.25, 3.5]];
+      let comp = comps[0], kick = kicks[0], hush = false;
       m.bars((t, bar) => {
-        const degree = steps[bar % steps.length];
-        const chord = m.voiced(m.triad(degree, 4, 4));
-        figure(t, chord);
-        chord.forEach((note, i) => m.keys(note, t + i * 0.012, m.bar * 0.72, { vel: m.vary(0.42, 0.12), bus: keys, pan: [-0.3, 0.2, -0.1, 0.3][i] }));
-        if (bar % 2) chord.slice(1).forEach((note, i) => m.keys(note, t + m.beat * 2.5, m.bar * 0.3, { vel: 0.26, bus: keys, pan: 0.25 - i * 0.25 }));
-        if (m.active(t, 0.3)) {
-          m.bass(m.degree(degree, 2), t, m.beat * 1.4, { vel: 0.55, bus: low });
-          m.bass(m.degree(degree + (bar % 4 === 3 ? 4 : 0), 2), t + m.beat * 2.5, m.beat, { vel: 0.45, bus: low });
+        // Eight-bar sections: verse, verse, bridge, verse. The bridge opens without drums and they come back with a fill.
+        const place = bar % 8, section = Math.floor(bar / 8) % 4;
+        if (place === 0) { comp = m.pick(comps); kick = m.pick(kicks); }
+        const steps = section === 2 ? bridge : verse;
+        const degree = steps[bar % 4], next = steps[(bar + 1) % 4];
+        hush = section === 2 && place < 4;
+        const chord = m.voiced(m.triad(degree, 4, bar % 4 === 3 ? 5 : 4));
+        if (section % 2 || place > 3) figure(t, chord);
+        chord.forEach((note, i) => m.keys(note, t + i * 0.014 + late(), m.bar * 0.72, { vel: m.vary(0.42, 0.14), bus: keys, pan: [-0.3, 0.2, -0.1, 0.3, 0][i] }));
+        if (bar % 2 || m.chance(0.25)) {
+          chord.slice(1, 4).forEach((note, i) => m.keys(note, t + m.beat * comp[0] + late(), m.bar * comp[1], { vel: m.vary(0.26, 0.15), bus: keys, pan: 0.25 - i * 0.25 }));
         }
-        if (m.active(t, 0.4)) {
-          m.kick(t, { vel: 0.55, bus: drums });
-          m.kick(t + m.beat * 2.5, { vel: 0.42, bus: drums });
-          m.backbeat(t, { vel: 0.3, bus: drums, tone: 1300 });
-          m.steps(t, 8, 0.5, (at, i) => m.hat(at, { vel: i % 2 ? 0.14 : 0.22, bus: drums }), swing);
+        if (m.active(t, 0.3)) {
+          const root = m.degree(degree, 2);
+          m.bass(root, t + late(), m.beat * (hush ? 3.4 : 1.4), { vel: 0.55, bus: low });
+          if (!hush) {
+            m.bass(m.degree(degree + (m.chance(0.35) ? 4 : 0), 2), t + m.beat * 2.5, m.beat * 0.9, { vel: 0.45, bus: low });
+            // Walks into the next chord.
+            if (bar % 4 === 3 || m.chance(0.2)) m.bass(m.degree(next + (next > degree ? -1 : 1), 2), t + m.beat * 3.5, m.beat * 0.45, { vel: 0.36, bus: low });
+          }
+        }
+        if (m.active(t, 0.4) && !hush) {
+          kick.forEach((beat, i) => m.kick(t + m.beat * beat, { vel: i ? 0.4 : 0.55, bus: drums }));
+          m.steps(t + m.beat, 2, 2, at => m.snare(at + 0.01 + late(), { vel: m.vary(0.3, 0.1), bus: drums, tone: 1300 }));
+          m.steps(t, 8, 0.5, (at, i) => m.hat(at + late() / 2, { vel: m.vary(i % 2 ? 0.13 : 0.22, 0.2), bus: drums, open: i === 7 && place % 4 === 1 }), swing);
+          if (m.chance(0.3)) m.snare(t + m.beat * 3.75, { vel: 0.1, bus: drums, tone: 1500 });
+          if (place === 7) [3.25, 3.5, 3.75].forEach((beat, i) => m.snare(t + m.beat * beat, { vel: 0.12 + i * 0.05, bus: drums, tone: 1200 + i * 200 }));
+        } else if (m.active(t, 0.4)) {
+          m.steps(t, 4, 1, at => m.hat(at, { vel: 0.12, bus: drums }));
+          if (place === 3) [2.5, 3, 3.25, 3.5, 3.75].forEach((beat, i) => m.snare(t + m.beat * beat, { vel: 0.1 + i * 0.04, bus: drums, tone: 1300 }));
         }
       });
     };

@@ -128,7 +128,8 @@ private actor AudioSink {
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: sampleRate,
                 AVNumberOfChannelsKey: 2,
-                AVEncoderBitRateKey: 192_000,
+                AVEncoderBitRateKey: 256_000,
+                AVEncoderAudioQualityKey: AVAudioQuality.max.rawValue,
             ], commonFormat: .pcmFormatFloat32, interleaved: false)
         } catch {
             throw MusicError.writerFailed(error.localizedDescription)
