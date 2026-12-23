@@ -13,9 +13,16 @@ import Vision
 
 final class PersonSegmenter: @unchecked Sendable {
     /// `.balanced` is about 20 ms per 1080p frame on an M1 Max (fits real time); `.accurate` is about
-    /// 60 ms, used for export where only total time matters.
+    /// 60 ms, used for export when the camera fills enough of the frame to show it.
     enum Quality: Sendable {
         case balanced, accurate
+
+        /// Its matte is about 1024 px wide, so `.accurate` shows no gain on a camera drawn near that size or smaller.
+        private static let balancedLimit: CGFloat = 1280
+
+        func fitting(drawnWidth: CGFloat) -> Quality {
+            drawnWidth <= Self.balancedLimit ? .balanced : self
+        }
 
         fileprivate var level: VNGeneratePersonSegmentationRequest.QualityLevel {
             self == .balanced ? .balanced : .accurate

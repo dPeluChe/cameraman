@@ -50,15 +50,15 @@ struct ExportView: View {
 
             Divider()
 
-            ScrollView {
-                if viewModel.exportState == .notStarted {
-                    configurationContent
-                } else {
-                    progressContent
-                }
+            if viewModel.exportState == .notStarted {
+                configurationContent
+                Divider()
+                footer
+            } else {
+                progressContent
             }
         }
-        .frame(minWidth: 440, idealWidth: 560, maxWidth: 680, minHeight: 360, idealHeight: 440, maxHeight: 640)
+        .frame(width: 520, height: 600)
         .onAppear {
             viewModel.setupExportEngine()
         }
@@ -98,152 +98,74 @@ struct ExportView: View {
     // MARK: - Configuration Content
 
     private var configurationContent: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Preset")
-                    .font(.headline)
-
-                presetPicker
-                    .pickerStyle(.radioGroup)
+        Form {
+            Section("Format") {
+                LabeledContent {
+                    Picker("Preset", selection: $viewModel.selectedPreset) {
+                        ForEach(ExportViewModel.availablePresets, id: \.id) { preset in
+                            Text(preset.name).tag(preset)
+                        }
+                    }
                     .labelsHidden()
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                } label: {
+                    Text("Preset")
+                    Text(viewModel.presetSummary)
+                }
+
+                if viewModel.isGIFPreset {
+                    gifOptions
+                } else {
+                    Picker("Quality", selection: $viewModel.qualityMultiplier) {
+                        Text("Smaller").tag(0.6)
+                        Text("Standard").tag(1.0)
+                        Text("Higher").tag(1.5)
+                    }
+                    .pickerStyle(.segmented)
+                    .help("Changes the size and the picture quality; the estimate below follows it")
+
+                    Picker("Loudness", selection: $viewModel.loudnessTarget) {
+                        Text("As mixed").tag(LoudnessTarget?.none)
+                        ForEach(LoudnessTarget.allCases, id: \.self) { target in
+                            Text(target.label).tag(LoudnessTarget?.some(target))
+                        }
+                    }
+                    .help("Sets the whole video's sound to this level, with peaks held under −1 dBTP")
+                }
             }
 
-            // GIF-specific options
-            if viewModel.isGIFPreset {
-                Divider()
+            Section("Include") {
+                if viewModel.offersSubtitles {
+                    Toggle("Subtitles", isOn: $viewModel.includeSubtitles)
+                        .help("Burn the timeline's subtitles into the video")
+                }
+                Toggle(isOn: $viewModel.includeCameramanWatermark) {
+                    Text("Cameraman badge")
+                    Text("Helps others find the app. A small badge in a corner, away from your camera.")
+                }
+            }
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("GIF Options")
-                        .font(.headline)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Frame Rate")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Picker("FPS", selection: $viewModel.gifFrameRate) {
-                                Text("10 fps").tag(10)
-                                Text("15 fps").tag(15)
-                                Text("24 fps").tag(24)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Max Size")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Picker("Size", selection: $viewModel.gifMaxSize) {
-                                Text("Small (480)").tag(480)
-                                Text("Medium (800)").tag(800)
-                                Text("Large (1200)").tag(1200)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-
-                        Toggle("Loop", isOn: $viewModel.gifLoop)
-                            .toggleStyle(.switch)
+            Section("Save to") {
+                LabeledContent("Name") {
+                    HStack(spacing: Spacing.xs) {
+                        TextField("Name", text: $viewModel.outputFilename)
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                        Text(".\(viewModel.fileExtensionForDisplay)")
+                            .foregroundStyle(.secondary)
                     }
                 }
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Filename")
-                    .font(.headline)
-
-                HStack(spacing: 0) {
-                    TextField("Export filename", text: $viewModel.outputFilename)
-                        .textFieldStyle(.roundedBorder)
-
-                    Text(".\(viewModel.fileExtensionForDisplay)")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 6)
-                        .monospacedDigit()
-                }
-            }
-
-            Divider()
-
-            if !viewModel.isGIFPreset {
-                Picker("Loudness", selection: $viewModel.loudnessTarget) {
-                    Text("As mixed").tag(LoudnessTarget?.none)
-                    ForEach(LoudnessTarget.allCases, id: \.self) { target in
-                        Text(target.label).tag(LoudnessTarget?.some(target))
-                    }
-                }
-                .help("Sets the whole video's sound to this level, with peaks held under −1 dBTP")
-                Divider()
-            }
-
-            if viewModel.offersSubtitles {
-                Toggle("Include subtitles", isOn: $viewModel.includeSubtitles)
-                    .toggleStyle(.checkbox)
-                    .help("Burn the timeline's subtitles into the video")
-                Divider()
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle("Ayudar a promocionar Cameraman", isOn: $viewModel.includeCameramanWatermark)
-                    .toggleStyle(.checkbox)
-
-                Text(viewModel.includeCameramanWatermark
-                    ? "Añade discretamente el icono y la página del proyecto al video final."
-                    : "Sin marca. Prometo recomendar Cameraman, darle RT o invitarle un café ☕️")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Destination")
-                    .font(.headline)
-
-                ViewThatFits(in: .horizontal) {
+                LabeledContent("Folder") {
                     HStack {
-                        destinationFolderText
-
-                        Spacer()
-
-                        chooseLocationButton
+                        Text(viewModel.outputDirectoryDisplayName)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Button("Choose…") { viewModel.showFilePicker = true }
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        destinationFolderText
-                        chooseLocationButton
-                    }
-                }
-
-                Text(viewModel.outputURL.lastPathComponent)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-
-            Spacer()
-
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    Spacer()
-
-                    estimatedSizeText
-                    exportButton
-                }
-
-                VStack(alignment: .trailing, spacing: 8) {
-                    estimatedSizeText
-                    exportButton
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
+        .formStyle(.grouped)
         .fileImporter(
             isPresented: $viewModel.showFilePicker,
             allowedContentTypes: [.folder],
@@ -269,47 +191,37 @@ struct ExportView: View {
         }
     }
 
-    private var presetPicker: some View {
-        Picker("Preset", selection: $viewModel.selectedPreset) {
-            ForEach(ExportViewModel.availablePresets, id: \.id) { preset in
-                Text(preset.name).tag(preset)
-            }
-        }
-    }
-
-    private var destinationFolderText: some View {
-        Text(viewModel.outputDirectoryDisplayName)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.middle)
-    }
-
-    private var chooseLocationButton: some View {
-        Button("Choose Location...") {
-            viewModel.showFilePicker = true
-        }
-        .buttonStyle(.bordered)
-    }
-
     @ViewBuilder
-    private var estimatedSizeText: some View {
-        // GIF has no target bitrate, so neither control applies there
-        if !viewModel.isGIFPreset {
-            VStack(alignment: .leading, spacing: 8) {
-                Picker("Quality", selection: $viewModel.qualityMultiplier) {
-                    Text("Smaller file").tag(0.6)
-                    Text("Standard").tag(1.0)
-                    Text("Higher quality").tag(1.5)
-                }
-                .pickerStyle(.segmented)
-                .help("Scales the preset's target bitrate — the estimate updates accordingly")
+    private var gifOptions: some View {
+        Picker("Frame rate", selection: $viewModel.gifFrameRate) {
+            Text("10 fps").tag(10)
+            Text("15 fps").tag(15)
+            Text("24 fps").tag(24)
+        }
+        .pickerStyle(.segmented)
+        Picker("Longest side", selection: $viewModel.gifMaxSize) {
+            Text("480 px").tag(480)
+            Text("800 px").tag(800)
+            Text("1200 px").tag(1200)
+        }
+        .pickerStyle(.segmented)
+        Toggle("Loop", isOn: $viewModel.gifLoop)
+    }
 
+    private var footer: some View {
+        HStack {
+            // A GIF has no target bitrate to estimate from.
+            if !viewModel.isGIFPreset {
                 Text("Estimated size: \(viewModel.estimatedFileSize)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
+            Spacer()
+            exportButton
         }
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.md)
     }
 
     private var exportButton: some View {
@@ -347,27 +259,16 @@ struct ExportView: View {
 
                 HStack {
                     Text("\(viewModel.progressPercentage)%")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-
                     Spacer()
-
-                    Text(viewModel.progressDescription)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if let remaining = viewModel.estimatedTimeRemaining {
+                        Text("About \(remaining)")
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             }
             .padding(.horizontal, 40)
-
-            if let estimatedTime = viewModel.estimatedTimeRemaining {
-                HStack(spacing: 8) {
-                    Image(systemName: "clock")
-                    Text("Estimated time: \(estimatedTime)")
-                        .font(.subheadline)
-                }
-                .foregroundStyle(.secondary)
-            }
 
             if let tempURL = viewModel.temporaryExportURL, viewModel.exportState == .completed {
                 HStack(spacing: 10) {

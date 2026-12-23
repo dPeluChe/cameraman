@@ -132,7 +132,7 @@ extension ExportEngine {
 
         verifyOutputDirectoryWritable(outputURL: outputURL)
 
-        // Burn-in overlays: captions, images, shapes. The renderer returns nil when there is nothing to draw.
+        // Legacy captions and image items; nil when there are none, which skips a slower Core Animation pass.
         let hasCaptions = options.burnCaptions || preset.options.burnCaptions
         do {
             if let tool = try await createCombinedOverlayLayer(
@@ -140,8 +140,7 @@ extension ExportEngine {
                 projectId: projectId,
                 renderSize: videoComposition.renderSize,
                 compositionDuration: composition.duration,
-                burnCaptions: hasCaptions,
-                includeCameramanWatermark: options.includeCameramanWatermark
+                burnCaptions: hasCaptions
             ) {
                 videoComposition.animationTool = tool
                 logger.debug("Combined overlay layer applied")
@@ -175,7 +174,7 @@ extension ExportEngine {
             while !Task.isCancelled && exportSession.status == .exporting {
                 try? await Task.sleep(nanoseconds: 100_000_000) // 0.1s
                 let progress = Float(exportSession.progress)
-                let overallProgress = Double(progress * 0.35 + 0.6) // Map to 0.6-0.95 range
+                let overallProgress = Double(progress) * 0.9 + 0.05 // Nearly all the time goes here
                 await updateExportStage(
                     jobId: jobId,
                     stage: .exporting(progress: Double(progress)),

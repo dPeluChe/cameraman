@@ -32,6 +32,9 @@ extension MaskedVideoCompositor {
         let overlayType = Project.Overlay.OverlayType(rawValue: overlay.type) ?? .rect
         let baseSize = OverlayBaseSize.size(for: overlayType, canvasSize: renderSize)
 
+        // Point sizes are for a canvas 1080 on its short side, so preview, 1080p and 4K look the same.
+        let unit = min(renderSize.width, renderSize.height) / 1080
+
         let scaledW = baseSize.width * overlay.scale
         let scaledH = baseSize.height * overlay.scale
         let center = OverlayCanvasGeometry.renderPoint(x: overlay.x, y: overlay.y, in: renderSize)
@@ -42,23 +45,26 @@ extension MaskedVideoCompositor {
         ctx.rotate(by: overlay.rotation * .pi / 180.0)
 
         if overlay.shadow {
-            ctx.setShadow(offset: CGSize(width: 4, height: 4), blur: 8, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.5))
+            ctx.setShadow(offset: CGSize(width: 4 * unit, height: 4 * unit), blur: 8 * unit, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.5))
         }
 
         let color = cgColor(from: overlay.stroke)
         ctx.setStrokeColor(color)
-        ctx.setLineWidth(overlay.strokeWidth)
+        let strokeWidth = overlay.strokeWidth * unit
+        ctx.setLineWidth(strokeWidth)
         let size = CGSize(width: scaledW, height: scaledH)
 
         switch overlayType {
         case .arrow:
-            renderArrowShape(in: ctx, size: size, color: color, strokeWidth: overlay.strokeWidth)
+            renderArrowShape(in: ctx, size: size, color: color, strokeWidth: strokeWidth)
         case .rect:
-            renderRectShape(in: ctx, size: size, color: color, strokeWidth: overlay.strokeWidth, bgColor: overlay.bgColor)
+            renderRectShape(in: ctx, size: size, color: color, strokeWidth: strokeWidth, bgColor: overlay.bgColor)
         case .line:
-            renderLineShape(in: ctx, size: size, color: color, strokeWidth: overlay.strokeWidth)
+            renderLineShape(in: ctx, size: size, color: color, strokeWidth: strokeWidth)
+        case .text where overlay.wraps:
+            renderWrappedText(overlay, unit: unit, width: scaledW, center: center, in: ctx, renderSize: renderSize)
         case .text:
-            renderTextShape(in: ctx, size: size, text: overlay.text ?? "Text", fontSize: overlay.fontSize ?? 24, fontColor: overlay.fontColor ?? "#FFFFFF", bgColor: overlay.bgColor)
+            renderTextShape(in: ctx, size: size, text: overlay.text ?? "Text", fontSize: (overlay.fontSize ?? 24) * unit, fontColor: overlay.fontColor ?? "#FFFFFF", bgColor: overlay.bgColor)
         case .image:
             if let path = overlay.imagePath {
                 let elapsed = currentTime - overlay.start
@@ -150,5 +156,40 @@ extension MaskedVideoCompositor {
         )
         CTLineDraw(line, ctx)
         ctx.restoreGState()
+    }
+
+    /// Subtitles: centered lines inside `width`, kept whole inside the canvas.
+    private func renderWrappedText(_ overlay: OverlayConfig, unit: CGFloat, width: CGFloat, center: CGPoint, in ctx: CGContext, renderSize: CGSize) {
+        let fontSize = CGFloat(overlay.fontSize ?? 24) * unit
+        var alignment = CTTextAlignment.center
+        let paragraph = withUnsafePointer(to: &alignment) { pointer in
+            var setting = CTParagraphStyleSetting(spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: pointer)
+            return CTParagraphStyleCreate(&setting, 1)
+        }
+        let text = NSAttributedString(string: overlay.text ?? "", attributes: [
+            .font: CTFontCreateWithName("Helvetica" as CFString, fontSize, nil),
+            .foregroundColor: cgColor(from: overlay.fontColor ?? "#FFFFFF"),
+            NSAttributedString.Key(kCTParagraphStyleAttributeName as String): paragraph
+        ])
+        let setter = CTFramesetterCreateWithAttributedString(text)
+        let limit = CGSize(width: min(width, renderSize.width * 0.96), height: .greatestFiniteMagnitude)
+        let fitted = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, limit, nil)
+        let size = CGSize(width: ceil(fitted.width) + 1, height: ceil(fitted.height) + 1)
+
+        let pad = CGSize(width: fontSize * 0.45, height: fontSize * 0.28)
+        let reach = size.height / 2 + pad.height
+        let margin = renderSize.height * 0.02
+        let y = max(reach + margin, min(renderSize.height - reach - margin, center.y)) - center.y
+
+        if let bg = overlay.bgColor {
+            let box = CGRect(x: -size.width / 2, y: y - size.height / 2, width: size.width, height: size.height)
+                .insetBy(dx: -pad.width, dy: -pad.height)
+            ctx.setFillColor(cgColor(from: bg))
+            ctx.addPath(CGPath(roundedRect: box, cornerWidth: pad.height, cornerHeight: pad.height, transform: nil))
+            ctx.fillPath()
+        }
+        ctx.textMatrix = .identity
+        let area = CGPath(rect: CGRect(x: -size.width / 2, y: y - size.height / 2, width: size.width, height: size.height), transform: nil)
+        CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), area, nil), ctx)
     }
 }

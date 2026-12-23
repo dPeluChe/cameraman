@@ -88,11 +88,16 @@ extension NSColor {
         var rgb: UInt64 = 0
 
         Scanner(string: hexSanitized).scanHexInt64(&rgb)
+        var alpha: CGFloat = 1
+        if hexSanitized.count == 8 { // RRGGBBAA
+            alpha = CGFloat(rgb & 0xFF) / 255.0
+            rgb >>= 8
+        }
 
         let red = CGFloat((rgb & 0xFF0000) >> 16) / 255.0
         let green = CGFloat((rgb & 0x00FF00) >> 8) / 255.0
         let blue = CGFloat(rgb & 0x0000FF) / 255.0
 
-        self.init(red: red, green: green, blue: blue, alpha: 1.0)
+        self.init(red: red, green: green, blue: blue, alpha: alpha)
     }
 }

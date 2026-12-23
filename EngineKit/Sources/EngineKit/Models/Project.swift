@@ -69,7 +69,7 @@ public struct Project: Codable, Equatable {
     /// Serialized overlay configs ready for the compositor. Includes subtitles
     /// (which are text overlays) so the preview compositor renders them too.
     public var overlayConfigs: [OverlayConfig] {
-        (overlays + subtitles).map { OverlayConfig(overlay: $0) }
+        overlays.map { OverlayConfig(overlay: $0) } + subtitles.map { OverlayConfig(overlay: $0, wraps: true) }
     }
 
     enum CodingKeys: String, CodingKey {

@@ -60,7 +60,7 @@ func export(_ projectId: ProjectId, gif: Bool) async throws -> [String: Any] {
     let jobId = gif
         ? try await engine.exportGIF(projectId: projectId, preset: .animatedGIF,
                                      options: ExportOptions(outputFilename: name, gifOptions: .default))
-        : try await engine.export(projectId: projectId, preset: .web1080h264, options: ExportOptions(outputFilename: name))
+        : try await engine.export(projectId: projectId, preset: .web1080h264, options: ExportOptions(outputFilename: name, includeCameramanWatermark: true))
     while true {
         switch await queue.getJobStatus(jobId: jobId) {
         case .success:

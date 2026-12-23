@@ -45,8 +45,7 @@ final class ExportViewModel: ObservableObject {
     @Published var gifLoop: Bool = true
 
     var isGIFPreset: Bool { selectedPreset.id.contains("gif") }
-    /// GIFs never burn overlays, so the choice only exists for video.
-    var offersSubtitles: Bool { !isGIFPreset && !project.subtitles.isEmpty }
+    var offersSubtitles: Bool { !project.subtitles.isEmpty }
 
     private let project: Project
     private let projectDirectory: URL
@@ -153,6 +152,12 @@ final class ExportViewModel: ObservableObject {
         }
     }
 
+    var presetSummary: String {
+        guard !isGIFPreset else { return "Up to \(gifMaxSize) px · \(gifFrameRate) fps · no sound" }
+        let output = selectedPreset.output
+        return "\(output.width) × \(output.height) · \(output.fps) fps · \(output.codec == "hevc" ? "HEVC" : "H.264")"
+    }
+
     var estimatedFileSize: String {
         selectedPreset.estimatedSizeText(
             duration: project.timeline.duration,
@@ -168,6 +173,8 @@ final class ExportViewModel: ObservableObject {
         }
 
         let elapsed = Date().timeIntervalSince(startTime)
+        // The first seconds are setup, too noisy to project from.
+        guard elapsed > 3, progress > 0.06 else { return nil }
         let estimatedTotal = elapsed / progress
         let remaining = estimatedTotal - elapsed
 
@@ -311,7 +318,7 @@ final class ExportViewModel: ObservableObject {
                 case .queued:
                     self.progressMessage = "Queued..."
                 case .running:
-                    self.progressMessage = "Exporting video..."
+                    self.progressMessage = self.outputURL.lastPathComponent
                 case .success:
                     let tempPath = self.projectDirectory
                         .appendingPathComponent("renders", isDirectory: true)

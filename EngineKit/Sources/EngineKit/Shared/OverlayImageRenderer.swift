@@ -26,6 +26,9 @@ extension MaskedVideoCompositor {
         in ctx: CGContext,
         size: CGSize
     ) {
+        // Frames render in parallel, and a GIF rep holds its current frame.
+        imageAssetLock.lock()
+        defer { imageAssetLock.unlock() }
         guard let nsImage = loadImageAsset(path: path) else { return }
 
         let cgImage: CGImage?
