@@ -25,13 +25,14 @@ struct RecordingQualityRow: View {
 
             Spacer()
 
-            Picker("", selection: $recordingQuality) {
+            Picker("Quality", selection: $recordingQuality) {
                 ForEach(qualityOptions, id: \.self) { q in
                     Text(q.rawValue).tag(q)
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 160)
+            .labelsHidden()
+            .fixedSize()
         }
     }
 }
@@ -50,13 +51,14 @@ struct RecordingCountdownRow: View {
 
             Spacer()
 
-            Picker("", selection: $seconds) {
+            Picker("Timer", selection: $seconds) {
                 ForEach(CountdownWindow.options, id: \.self) { option in
                     Text(option == 0 ? "Off" : "\(option)s").tag(option)
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 160)
+            .labelsHidden()
+            .fixedSize()
         }
     }
 }

@@ -472,8 +472,9 @@ struct ToggleRow: View {
 
             Text(title)
                 .font(.system(size: 13))
+                .fixedSize()
 
-            Spacer()
+            Spacer(minLength: Spacing.sm)
 
             if isOn, devices.count > 1, let selection {
                 Menu {
@@ -483,14 +484,15 @@ struct ToggleRow: View {
                         Button(device.name) { selection.wrappedValue = device.id }
                     }
                 } label: {
-                    Text(selectedName).lineLimit(1).truncationMode(.middle).frame(maxWidth: 150, alignment: .trailing)
+                    Text(selectedName).lineLimit(1).truncationMode(.middle)
                 }
                 .menuStyle(.borderlessButton)
-                .fixedSize()
+                .help(selectedName)
                 .accessibilityLabel("\(title) input")
             }
 
-            Toggle("", isOn: $isOn)
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
