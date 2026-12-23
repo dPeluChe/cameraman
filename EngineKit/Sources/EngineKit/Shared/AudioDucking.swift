@@ -89,10 +89,7 @@ public enum AudioDucking {
 
         let spoken = transcript.segments.filter { $0.start < $0.end }.map { $0.start...$0.end }
         // The transcript covers the first take only.
-        let firstTake = (project.timeline.primaryTrack?.clips ?? []).filter { clip in
-            clip.recordingRef.map { $0.takeId == nil || $0.takeId == project.takes.first?.id } ?? false
-        }
-        let speech = speechOnTimeline(spoken, clips: firstTake)
+        let speech = speechOnTimeline(spoken, clips: project.firstTakeClips)
         var envelopes: [String: Envelope] = [:]
         for (track, level) in ducked {
             for clip in track.clips {

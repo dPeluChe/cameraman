@@ -276,7 +276,7 @@ extension MCPTools {
                     "preset": strEnum("Output preset (default web_1080_h264)",
                                       presetIds),
                     "burnCaptions": bool("Burn the legacy project captions into the video (default false). Timeline subtitles are separate: see includeSubtitles"),
-                    "includeSubtitles": bool("Burn the timeline's subtitles into the video or GIF (default true)"),
+                    "includeSubtitles": bool("Burn the timeline's subtitles into the video or GIF (default: as shown in the editor)"),
                     "loudness": strEnum("Deliver the sound at a loudness target, peaks held under -1 dBTP: web -14 LUFS (YouTube), podcast -16, broadcast -23. Default: as mixed", LoudnessTarget.allCases.map(\.rawValue)),
                     "filename": str("Optional output filename")
                  ],
@@ -306,7 +306,7 @@ extension MCPTools {
                  required: ["projectId"]),
 
             tool("get_captions",
-                 "Read the raw text produced by transcribe_project (srt, vtt, or json = full transcript with segments). Read-only; does not touch the timeline.",
+                 "Read what the edited video says (srt, vtt, or json = segments and words), from the transcribe_project transcript. Times are timeline times: cuts, trims and speed are already applied, and what was cut is left out. Read-only.",
                  properties: [
                     "projectId": str("Project UUID"),
                     "format": strEnum("Caption format (default srt)", ["srt", "vtt", "json"])
@@ -314,7 +314,7 @@ extension MCPTools {
                  required: ["projectId"]),
 
             tool("add_subtitles",
-                 "Generate editable subtitle cues on the timeline from the project's transcript (run transcribe_project first). Replaces existing subtitles; they render over the video and burn into exports unless export_project gets includeSubtitles false.",
+                 "Generate editable subtitle cues on the timeline from the project's transcript (run transcribe_project first), placed on the current edit. Call it again after changing a clip's speed or moving clips. Replaces existing subtitles; they render over the video and burn into exports unless export_project gets includeSubtitles false.",
                  properties: ["projectId": str("Project UUID")],
                  required: ["projectId"]),
 

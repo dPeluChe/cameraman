@@ -44,19 +44,19 @@ extension ExportEngine {
 
             // Stage 1: Validation
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .validation, progress: 0.02)
+            await updateExportStage(jobId: jobId, stage: .validation, progress: 0.01)
             logger.debug("Project has \(project.timeline.primaryTrack?.clips.count ?? 0) primary clips")
 
             // Stage 2: Load and validate source assets
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .assetLoading, progress: 0.1)
+            await updateExportStage(jobId: jobId, stage: .assetLoading, progress: 0.02)
             if project.primarySources != nil {
                 try await validatePrimaryScreenAsset(projectDirectory: projectDirectory, primarySources: primarySources)
             }
 
             // Stage 3: Build composition
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .compositionBuilding, progress: 0.25)
+            await updateExportStage(jobId: jobId, stage: .compositionBuilding, progress: 0.03)
             let compositionResult = try await buildExportComposition(
                 project: project,
                 projectDirectory: projectDirectory,
@@ -65,7 +65,7 @@ extension ExportEngine {
 
             // Stage 4: Video composition setup
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .videoCompositionSetup, progress: 0.45)
+            await updateExportStage(jobId: jobId, stage: .videoCompositionSetup, progress: 0.04)
             let videoComposition = try await buildExportVideoComposition(
                 project: project,
                 preset: preset,
@@ -77,7 +77,7 @@ extension ExportEngine {
 
             // Stage 5: Configure export session
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .exportSessionConfig, progress: 0.55)
+            await updateExportStage(jobId: jobId, stage: .exportSessionConfig, progress: 0.05)
             let exportSession = try await configureExportSession(
                 composition: compositionResult.composition,
                 videoComposition: videoComposition,
@@ -91,7 +91,7 @@ extension ExportEngine {
 
             // Stage 6: Run export
             try await checkCancellation(jobId: jobId)
-            await updateExportStage(jobId: jobId, stage: .exportSessionConfig, progress: 0.6)
+            await updateExportStage(jobId: jobId, stage: .exportSessionConfig, progress: 0.05)
             await runExportSession(exportSession, jobId: jobId)
 
             // Stage 7: Verify output

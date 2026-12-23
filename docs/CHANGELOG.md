@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > released on its own). Rename this header to `[0.8.0] - <date>` when the batch is built, signed and notarized.
 
 ### Added
+- **Show or hide subtitles** — a switch in the Subtitles tool, the same as the eye on the timeline. It is saved with the project and hides them in the preview and in exports, without deleting them.
+- **Sync with the edit** — a button in the Subtitles tool makes the subtitles again from the transcript on the video as it is cut now. Use it on projects whose subtitles were made before this version.
 - **Open-source licenses** — *About Cameraman* and Settings → About list the open-source software inside the app (FFmpeg, WhisperKit, Swift Argument Parser) with their licenses.
 - **Open more formats** — MKV, WebM, AVI, FLV, WMV, MTS/M2TS, MXF, Ogg, 3GP, VOB and others now import, from the timeline or over MCP (`add_clip`). Cameraman rewraps them into a QuickTime movie in the project, copying the picture and sound when macOS can play them and converting only what it can't (Opus, Vorbis, DTS, VP8…), so most files are ready in under a second. The app carries a small ffmpeg (LGPL) for this.
 - **Voice Isolation** — a button on the Mic row (also in its right-click menu) removes background noise, hum and room echo from your voice, using the Mac's own voice isolation. The original recording is kept, so you can turn it off at any time. It takes about a second per minute of audio. Over MCP, `update_project` takes `voiceIsolation`.
@@ -120,6 +122,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (**42 → 43 tools**).
 
 ### Changed
+- **Exports are about four times faster** — a minute of 1080p60 with a cut-out camera, subtitles and the badge took 108 s and takes 27 s on an M1 Max. Frames render in parallel, the camera is cut out at the detail its size on screen needs, and subtitles, drawings and the badge are drawn in the same pass as the video.
+- **Export window** — clearer sections that fit without scrolling, the Export button always in view, a real progress bar with the time left, and all of it in English. The badge moves to the left when your camera is in the bottom right corner.
+- **Lo-fi music** — it now has verses, a bridge, drum fills and a walking bass instead of one loop, with a warmer, slightly worn sound. Long pieces compose about twice as fast. Every style now comes out at the same loudness (−16 LUFS), encoded at 256 kbps.
+- **Subtitles tool** — opens at once on long videos (1.1 s before, 0.1 s now, with 257 subtitles), style changes show on the video right away, and long phrases split into even lines.
 - **Faster preview and export** — one shared graphics context for drawing frames: preview renders about 14% more frames a second and a one-minute 1080p export takes about a fifth less time, with identical output.
 - **No more App Sandbox** — so the coming in-app assistant can run the AI tools you already have installed, such as Claude Code, with your own login. Cameraman ships as a notarized download; it is not on the Mac App Store. On first launch your projects, transcription models and settings move from the old app container to `~/Library/Application Support/Cameraman`, and nothing already there is overwritten.
 - **MCP tools consolidated, 43 → 37 (breaking names)** — `list_overlays` and `list_adjustments` are in `get_project`;
@@ -153,6 +159,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the new landing repo.
 
 ### Fixed
+- **Subtitles out of sync after a cut** — they were placed at the times of the original recording. They now follow the edited video: trims, cuts, speed and moved clips, word by word. The same goes for SRT and VTT export, the times in the transcript window, silence and chapter suggestions, and what agents read with `get_captions`.
+- **Trimming the start of a clip** moved subtitles, music and drawings as if the end had been trimmed.
+- **Colors with transparency** came back as another color (a yellow turned red). Subtitle text can no longer become see-through.
+- **Chapter suggestions** always failed on a real transcript.
 - **Silent microphone warning** — while recording, Cameraman says "No sound from …" next to REC and in the Recording window when the chosen microphone sends nothing for 4 seconds (30 once it has worked), instead of letting you record in silence. The warning stays out of screen recordings.
 - **One countdown** — the Start button counted 3 seconds and then ran the Timer as well; now only the Timer counts, and Off starts right away. It starts at 3 seconds if you never chose one.
 - **Deleted projects go to the Trash** — from the app and over MCP, so a mistake can be undone with Put Back in Finder.

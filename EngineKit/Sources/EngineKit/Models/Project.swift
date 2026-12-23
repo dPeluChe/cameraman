@@ -55,6 +55,8 @@ public struct Project: Codable, Equatable {
     public var manualZoomKeyframes: [ZoomPlanGenerator.ZoomKeyframe]?
     /// Play and export the mic through voice isolation (`VoiceIsolation`), from a copy made once.
     public var micVoiceIsolation: Bool
+    /// Kept but not drawn, in the editor and by default in exports.
+    public var subtitlesHidden: Bool = false
 
     /// Helper to access sources from V1 (legacy) or V2 (first take)
     public var primarySources: Sources? {
@@ -69,13 +71,13 @@ public struct Project: Codable, Equatable {
     /// Serialized overlay configs ready for the compositor. Includes subtitles
     /// (which are text overlays) so the preview compositor renders them too.
     public var overlayConfigs: [OverlayConfig] {
-        (overlays + subtitles).map { OverlayConfig(overlay: $0) }
+        overlays.map { OverlayConfig(overlay: $0) } + (subtitlesHidden ? [] : subtitles.map { OverlayConfig(overlay: $0, wraps: true) })
     }
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, projectId, name, tags, createdAt, updatedAt
         case sources, takes, timeline, canvas, overlays, subtitles, subtitleStyle, captions, chapters, mediaItems
-        case syntheticCursor, manualZoomKeyframes, cameraBackground, cameraAccessories, micVoiceIsolation
+        case syntheticCursor, manualZoomKeyframes, cameraBackground, cameraAccessories, micVoiceIsolation, subtitlesHidden
     }
 
     public init(from decoder: Decoder) throws {
@@ -101,6 +103,7 @@ public struct Project: Codable, Equatable {
         cameraBackground = try container.decodeIfPresent(CameraBackground.self, forKey: .cameraBackground) ?? CameraBackground()
         cameraAccessories = try container.decodeIfPresent(CameraAccessories.self, forKey: .cameraAccessories) ?? CameraAccessories()
         micVoiceIsolation = try container.decodeIfPresent(Bool.self, forKey: .micVoiceIsolation) ?? false
+        subtitlesHidden = try container.decodeIfPresent(Bool.self, forKey: .subtitlesHidden) ?? false
     }
 
     public init(

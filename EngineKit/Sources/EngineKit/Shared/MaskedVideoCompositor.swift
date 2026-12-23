@@ -38,8 +38,11 @@ public struct OverlayConfig: Codable, Sendable {
     /// project directory at render time.
     public let imagePath: String?
     public let imageOpacity: Double
+    /// Breaks into lines inside the overlay's width (subtitles).
+    public let wraps: Bool
 
-    public init(overlay: Project.Overlay) {
+    public init(overlay: Project.Overlay, wraps: Bool = false) {
+        self.wraps = wraps
         self.id = overlay.id.uuidString
         self.type = overlay.type.rawValue
         self.start = overlay.start
@@ -183,7 +186,7 @@ public class MaskedVideoCompositionInstruction: NSObject, AVVideoCompositionInst
     let backgroundValue: String
     let cameraBorderWidth: CGFloat
     let cameraBorderColor: String
-    let overlays: [OverlayConfig]
+    var overlays: [OverlayConfig]
     /// Visual effects to apply, filtered per-frame by target layer + time.
     /// Carried whole (like `overlays`/`zoomPlan`) and resolved at render time.
     let adjustments: [AdjustmentConfig]
@@ -244,6 +247,8 @@ public class MaskedVideoCompositionInstruction: NSObject, AVVideoCompositionInst
 
     let videoOverlays: [VideoOverlaySource]
     let cameraLayer: CameraLayerRender
+    /// Drawn above everything for the whole range.
+    var watermark: CIImage?
 
     init(
         timeRange: CMTimeRange,
@@ -339,9 +344,20 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
     ]
 
-    private var renderContext: AVVideoCompositionRenderContext?
+    /// Every frame in flight holds full-canvas buffers, so only a few render at once.
+    private let renderQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "dev.dpeluche.cameraman.compositor"
+        queue.qualityOfService = .userInitiated
+        queue.maxConcurrentOperationCount = 4
+        return queue
+    }()
+    private let bufferLock = NSLock()
+    /// Requests from before the last cancel are dropped.
+    private var generation = 0
     let ciContext = SharedRenderContext.context
     let cacheLock = NSLock()
+    let imageAssetLock = NSLock()
     let personSegmenter = PersonSegmenter()
     let faceTracker = FaceTracker()
     /// Path masks are identical frame to frame; rendering one is a full-canvas bitmap fill and upload.
@@ -366,11 +382,24 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
 
     static let sharedRenderColorSpace = CGColorSpaceCreateDeviceRGB()
 
-    public func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {
-        renderContext = newRenderContext
+    /// Each request carries its own context.
+    public func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
+
+    /// Returns at once so AVFoundation sends the next frames while this one renders: waiting for each halved the speed.
+    public func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
+        let started = cacheLock.withLock { generation }
+        nonisolated(unsafe) let request = request
+        nonisolated(unsafe) let compositor = self
+        renderQueue.addOperation {
+            guard compositor.cacheLock.withLock({ compositor.generation }) == started else {
+                request.finishCancelledRequest()
+                return
+            }
+            autoreleasepool { compositor.render(request) }
+        }
     }
 
-    public func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
+    private func render(_ request: AVAsynchronousVideoCompositionRequest) {
         guard let instruction = request.videoCompositionInstruction as? MaskedVideoCompositionInstruction else {
             request.finish(with: NSError(domain: "MaskedVideoCompositor", code: -1,
                                         userInfo: [NSLocalizedDescriptionKey: "Invalid instruction type"]))
@@ -385,7 +414,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         }
         #endif
 
-        guard let outputBuffer = renderContext?.newPixelBuffer() else {
+        guard let outputBuffer = bufferLock.withLock({ request.renderContext.newPixelBuffer() }) else {
             request.finish(with: NSError(domain: "MaskedVideoCompositor", code: -2,
                                         userInfo: [NSLocalizedDescriptionKey: "Failed to create output buffer"]))
             return
@@ -404,12 +433,15 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         finalImage = applyAdjustments(.frame, to: finalImage, request: request, instruction: instruction, extent: canvasRect)
         finalImage = compositeOverlays(over: finalImage, request: request, instruction: instruction, renderSize: renderSize)
         finalImage = compositeCursor(over: finalImage, request: request, instruction: instruction, renderSize: renderSize)
+        if let watermark = instruction.watermark { finalImage = watermark.composited(over: finalImage) }
 
         ciContext.render(finalImage, to: outputBuffer, bounds: canvasRect, colorSpace: Self.sharedRenderColorSpace)
         request.finish(withComposedVideoFrame: outputBuffer)
     }
 
-    public func cancelAllPendingVideoCompositionRequests() {}
+    public func cancelAllPendingVideoCompositionRequests() {
+        cacheLock.withLock { generation += 1 }
+    }
 
     // MARK: - Effects
 
@@ -526,8 +558,9 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
             // Fallback key (software buffers only): the canvas can run faster than the camera, so bucket by 30 fps.
             let fallback = Int((request.compositionTime.seconds * 30).rounded(.down))
             let frameKey = CameraFrame.key(for: cameraBuffer, fallback: fallback)
+            let drawnWidth = CGFloat(CVPixelBufferGetWidth(cameraBuffer)) * abs(cameraTransform.a)
             if background.settings.isActive,
-               let matte = personSegmenter.mask(for: cameraBuffer, frameKey: frameKey, quality: background.quality) {
+               let matte = personSegmenter.mask(for: cameraBuffer, frameKey: frameKey, quality: background.quality.fitting(drawnWidth: drawnWidth)) {
                 rawCamera = applyBackground(background.settings, to: rawCamera, matte: matte)
             }
             // After the background, so a hat over a removed background stays visible. Face detection only
@@ -628,8 +661,11 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
 
 #if DEBUG
         let logKey = Int(time)
-        if logKey != lastZoomLogSecond {
-            lastZoomLogSecond = logKey
+        let isNewSecond = cacheLock.withLock {
+            defer { lastZoomLogSecond = logKey }
+            return logKey != lastZoomLogSecond
+        }
+        if isNewSecond {
             LogDebug(.preview, "applyZoom t=\(String(format: "%.2f", time)) level=\(String(format: "%.2f", zoomLevel)) rawFocus=(\(String(format: "%.3f", focusPoint.x)),\(String(format: "%.3f", focusPoint.y))) canvasFocus=(\(Int(focusX)),\(Int(focusY))) renderSize=\(Int(renderSize.width))x\(Int(renderSize.height))")
         }
 #endif
@@ -723,7 +759,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
 
         let overlayKey = withOpacity.map { config, opacity in
             let opacityBucket = Int(opacity * 20)  // 0..20
-            return "\(config.id)_\(config.type)_\(config.x)_\(config.y)_\(config.scale)_\(config.rotation)_\(config.stroke)_\(config.strokeWidth)_\(config.shadow)_\(config.text ?? "")_\(config.fontSize ?? 0)_\(config.fontColor ?? "")_\(config.bgColor ?? "")_\(config.imagePath ?? "")_\(config.imageOpacity)_\(opacityBucket)"
+            return "\(config.id)_\(config.type)_\(config.x)_\(config.y)_\(config.scale)_\(config.wraps)_\(config.rotation)_\(config.stroke)_\(config.strokeWidth)_\(config.shadow)_\(config.text ?? "")_\(config.fontSize ?? 0)_\(config.fontColor ?? "")_\(config.bgColor ?? "")_\(config.imagePath ?? "")_\(config.imageOpacity)_\(opacityBucket)"
         }.joined(separator: "|")
 
         let overlayLayer: CIImage

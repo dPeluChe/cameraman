@@ -21,6 +21,41 @@ extension ExportEngine {
         primarySources: Project.Sources,
         projectDirectory: URL
     ) async throws -> AVMutableVideoComposition {
+        let videoComposition = try await buildBaseVideoComposition(
+            project: originalProject, preset: preset, options: options, compositionResult: compositionResult,
+            primarySources: primarySources, projectDirectory: projectDirectory
+        )
+        // The compositor draws them here as in the preview, so an export looks like the editor.
+        let overlays = originalProject.overlayConfigs
+        let watermark = options.includeCameramanWatermark ? await cameramanWatermarkImage(
+            renderSize: videoComposition.renderSize,
+            onLeft: Self.cameraCoversBottomRight(originalProject, options: options)
+        ) : nil
+        for case let instruction as MaskedVideoCompositionInstruction in videoComposition.instructions {
+            instruction.overlays = overlays
+            instruction.watermark = watermark
+        }
+        return videoComposition
+    }
+
+    static func cameraCoversBottomRight(_ project: Project, options: ExportOptions) -> Bool {
+        guard project.hasCamera, options.videoMuteState?.cameraMuted != true,
+              options.videoMuteState?.screenMuted != true, let camera = project.canvas.layout.camera else { return false }
+        return camera.x + camera.w > 0.7 && camera.y + camera.h > 0.85
+    }
+
+    private func needsBurnIn(_ project: Project, _ options: ExportOptions) -> Bool {
+        options.includeCameramanWatermark || !project.overlayConfigs.isEmpty
+    }
+
+    private func buildBaseVideoComposition(
+        project originalProject: Project,
+        preset: ExportPreset,
+        options: ExportOptions,
+        compositionResult: CompositionBuilder.Result,
+        primarySources: Project.Sources,
+        projectDirectory: URL
+    ) async throws -> AVMutableVideoComposition {
         logger.debug("Setting up video composition with preset: \(preset.name)")
         // The helpers below read the project directly; give custom accessories absolute paths once, here.
         let project = originalProject.resolvingAccessoryPaths(in: projectDirectory)
@@ -124,7 +159,7 @@ extension ExportEngine {
         let cursorPlan = options.cursorPlan
         let cursorEnabled = project.syntheticCursor?.enabled == true && cursorPlan != nil
 
-        if maskShape != .none || !videoOverlays.isEmpty || project.hasVisualAdjustments || project.hasCameraEffects || cursorEnabled {
+        if maskShape != .none || !videoOverlays.isEmpty || project.hasVisualAdjustments || project.hasCameraEffects || cursorEnabled || needsBurnIn(project, options) {
             let maskedInstruction = MaskedVideoCompositionInstruction(
                 timeRange: CMTimeRangeMake(start: .zero, duration: composition.duration),
                 screenTrackID: videoTrack.trackID,
@@ -174,7 +209,7 @@ extension ExportEngine {
         let cursorPlan = options.cursorPlan
         let cursorEnabled = project.syntheticCursor?.enabled == true && cursorPlan != nil
         let forceCompositor = !videoOverlays.isEmpty || project.hasMixedScreenResolutions
-            || project.hasVisualAdjustments || project.hasCameraEffects || cursorEnabled
+            || project.hasVisualAdjustments || project.hasCameraEffects || cursorEnabled || needsBurnIn(project, options)
         // Empty primary track (no recording): never reference it as a source.
         let screenTrackID = videoTrack.segments.isEmpty ? kCMPersistentTrackID_Invalid : videoTrack.trackID
         let instruction = AVMutableVideoCompositionInstruction()

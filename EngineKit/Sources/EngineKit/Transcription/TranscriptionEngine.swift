@@ -106,8 +106,8 @@ public actor TranscriptionEngine {
             let srtPath = transcriptDirectory.appendingPathComponent("captions.srt")
             let vttPath = transcriptDirectory.appendingPathComponent("captions.vtt")
 
-            try generateSRT(transcript: transcript, outputPath: srtPath)
-            try generateVTT(transcript: transcript, outputPath: vttPath)
+            try transcript.srt.write(to: srtPath, atomically: true, encoding: .utf8)
+            try transcript.vtt.write(to: vttPath, atomically: true, encoding: .utf8)
 
             // Step 4: Update project with captions
             await jobQueue.updateJobProgress(jobId: jobId, progress: 0.9)
@@ -264,58 +264,6 @@ public actor TranscriptionEngine {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(transcript)
         try data.write(to: outputPath)
-    }
-
-    /// Generate SRT file from transcript
-    private func generateSRT(transcript: Transcript, outputPath: URL) throws {
-        var srtContent = ""
-
-        for (index, segment) in transcript.segments.enumerated() {
-            let startTime = formatSRTimeString(seconds: segment.start)
-            let endTime = formatSRTimeString(seconds: segment.end)
-
-            srtContent += "\(index + 1)\n"
-            srtContent += "\(startTime) --> \(endTime)\n"
-            srtContent += "\(segment.text)\n\n"
-        }
-
-        try srtContent.write(to: outputPath, atomically: true, encoding: .utf8)
-    }
-
-    /// Generate VTT file from transcript
-    private func generateVTT(transcript: Transcript, outputPath: URL) throws {
-        var vttContent = "WEBVTT\n\n"
-
-        for (index, segment) in transcript.segments.enumerated() {
-            let startTime = formatVTTTimeString(seconds: segment.start)
-            let endTime = formatVTTTimeString(seconds: segment.end)
-
-            vttContent += "\(index + 1)\n"
-            vttContent += "\(startTime) --> \(endTime)\n"
-            vttContent += "\(segment.text)\n\n"
-        }
-
-        try vttContent.write(to: outputPath, atomically: true, encoding: .utf8)
-    }
-
-    /// Format time for SRT (HH:MM:SS,mmm)
-    private func formatSRTimeString(seconds: TimeInterval) -> String {
-        let hours = Int(seconds) / 3600
-        let minutes = Int(seconds) / 60 % 60
-        let secs = Int(seconds) % 60
-        let milliseconds = Int((seconds.truncatingRemainder(dividingBy: 1)) * 1000)
-
-        return String(format: "%02d:%02d:%02d,%03d", hours, minutes, secs, milliseconds)
-    }
-
-    /// Format time for VTT (HH:MM:SS.mmm)
-    private func formatVTTTimeString(seconds: TimeInterval) -> String {
-        let hours = Int(seconds) / 3600
-        let minutes = Int(seconds) / 60 % 60
-        let secs = Int(seconds) % 60
-        let milliseconds = Int((seconds.truncatingRemainder(dividingBy: 1)) * 1000)
-
-        return String(format: "%02d:%02d:%02d.%03d", hours, minutes, secs, milliseconds)
     }
 }
 

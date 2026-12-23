@@ -191,8 +191,8 @@ extension Color {
         switch hex.count {
         case 6: // RGB
             (a, r, g, b) = (255, int >> 16, int >> 8 & 0xFF, int & 0xFF)
-        case 8: // ARGB
-            (a, r, g, b) = (int >> 24, int >> 16 & 0xFF, int >> 8 & 0xFF, int & 0xFF)
+        case 8: // RRGGBBAA, as toHex writes it and the renderer reads it
+            (r, g, b, a) = (int >> 24, int >> 16 & 0xFF, int >> 8 & 0xFF, int & 0xFF)
         default:
             (a, r, g, b) = (255, 0, 0, 0)
         }
@@ -207,7 +207,7 @@ extension Color {
     }
 
     func toHex() -> String? {
-        guard let components = NSColor(self).cgColor.components, components.count >= 3 else {
+        guard let components = NSColor(self).usingColorSpace(.sRGB)?.cgColor.components, components.count >= 3 else {
             return nil
         }
 

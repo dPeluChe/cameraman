@@ -2,7 +2,7 @@
 //  ExportOverlayRenderer.swift
 //  EngineKit
 //
-//  Image and shape overlay burn-in for video export.
+//  Image item burn-in for video export, and the watermark badge.
 //  Extracted from ExportCaptionRenderer.swift.
 //
 
@@ -14,55 +14,7 @@ import ImageIO
 
 extension ExportEngine {
 
-    // MARK: - Image Overlays
-
-    /// Create image overlay layer for burn-in image overlays
-    func createImageOverlayLayer(
-        for project: Project,
-        projectId: ProjectId,
-        renderSize: CoreFoundation.CGSize,
-        compositionDuration: CMTime
-    ) async throws -> AVVideoCompositionCoreAnimationTool? {
-        let imageItems = project.mediaItems.filter { $0.type == .image }
-        guard !imageItems.isEmpty else {
-            logger.debug("No image overlays in project, skipping")
-            return nil
-        }
-
-        logger.debug("Creating image overlay layer for \(imageItems.count) images")
-
-        let projectDirectory = getProjectDirectory(for: projectId)
-        let renderer = ImageOverlayRenderer(projectDirectory: projectDirectory)
-
-        let parentLayer = CALayer()
-        parentLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-
-        let videoLayer = CALayer()
-        videoLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-        parentLayer.addSublayer(videoLayer)
-
-        let imageLayer = CALayer()
-        imageLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-        parentLayer.addSublayer(imageLayer)
-
-        for item in imageItems {
-            guard let layer = buildImageLayer(
-                item: item,
-                renderer: renderer,
-                renderSize: renderSize,
-                compositionDuration: compositionDuration
-            ) else { continue }
-            imageLayer.addSublayer(layer)
-        }
-
-        let animationTool = AVVideoCompositionCoreAnimationTool(
-            postProcessingAsVideoLayer: videoLayer,
-            in: parentLayer
-        )
-
-        logger.debug("Image overlay layer created with \(imageItems.count) images")
-        return animationTool
-    }
+    // MARK: - Image Items
 
     func buildImageLayer(
         item: Project.MediaItem,
@@ -131,22 +83,18 @@ extension ExportEngine {
 
     // MARK: - Combined Overlay Layer
 
-    /// Create a combined animation tool with captions, image overlays, and shape overlays
+    /// Create a combined animation tool with the legacy captions and image items. Overlays, subtitles and the watermark are the compositor's.
     func createCombinedOverlayLayer(
         for project: Project,
         projectId: ProjectId,
         renderSize: CoreFoundation.CGSize,
         compositionDuration: CMTime,
-        burnCaptions: Bool,
-        includeCameramanWatermark: Bool = false
+        burnCaptions: Bool
     ) async throws -> AVVideoCompositionCoreAnimationTool? {
         let hasCaptions = burnCaptions && project.captions != nil
         let hasImageOverlays = !project.mediaItems.filter { $0.type == .image }.isEmpty
-        // Subtitles are text overlays burned in alongside annotation overlays.
-        let shapeOverlays = project.overlays + project.subtitles
-        let hasShapeOverlays = !shapeOverlays.isEmpty
 
-        guard hasCaptions || hasImageOverlays || hasShapeOverlays || includeCameramanWatermark else {
+        guard hasCaptions || hasImageOverlays else {
             return nil
         }
 
@@ -204,46 +152,45 @@ extension ExportEngine {
             }
         }
 
-        if hasShapeOverlays {
-            let shapeLayer = CALayer()
-            shapeLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-            parentLayer.addSublayer(shapeLayer)
-
-            for overlay in shapeOverlays {
-                guard let layer = buildShapeOverlayLayer(
-                    overlay: overlay, renderSize: renderSize,
-                    compositionDuration: compositionDuration
-                ) else { continue }
-                shapeLayer.addSublayer(layer)
-            }
-        }
-
-        if includeCameramanWatermark {
-            parentLayer.addSublayer(await buildCameramanWatermarkLayer(renderSize: renderSize))
-        }
-
         let animationTool = AVVideoCompositionCoreAnimationTool(
             postProcessingAsVideoLayer: videoLayer,
             in: parentLayer
         )
 
-        logger.debug("Combined overlay layer created (captions: \(hasCaptions), images: \(hasImageOverlays), shapes: \(hasShapeOverlays), watermark: \(includeCameramanWatermark))")
+        logger.debug("Combined overlay layer created (captions: \(hasCaptions), images: \(hasImageOverlays))")
         return animationTool
     }
 
-    func buildCameramanWatermarkLayer(renderSize: CGSize) async -> CALayer {
+    /// The badge as one still for the compositor to draw on every frame.
+    func cameramanWatermarkImage(renderSize: CGSize, onLeft: Bool) async -> CIImage? {
+        let badge = await buildCameramanWatermarkLayer(renderSize: renderSize, onLeft: onLeft)
+        guard let context = CGContext(
+            data: nil, width: Int(renderSize.width), height: Int(renderSize.height), bitsPerComponent: 8, bytesPerRow: 0,
+            space: MaskedVideoCompositor.sharedRenderColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        let canvas = CALayer()
+        canvas.frame = CGRect(origin: .zero, size: renderSize)
+        canvas.addSublayer(badge)
+        canvas.render(in: context)
+        return context.makeImage().map { CIImage(cgImage: $0).cropped(to: badge.frame) }
+    }
+
+    func buildCameramanWatermarkLayer(renderSize: CGSize, onLeft: Bool = false) async -> CALayer {
         let scale = max(0.65, min(2.0, renderSize.height / 1080))
         let padding = 12 * scale
         let iconSize = 44 * scale
         let fontSize = 20 * scale
-        let width = min(renderSize.width * 0.62, 365 * scale)
+        let address = "github.com/dPeluChe/cameraman"
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
+        let textWidth = ceil((address as NSString).size(withAttributes: [.font: font]).width) + 4
+        let width = min(renderSize.width * 0.62, iconSize + textWidth + padding * 3)
         let height = iconSize + padding * 2
         let margin = max(18, renderSize.height * 0.03)
 
         let badge = CALayer()
         badge.name = "cameraman-watermark"
         badge.frame = CGRect(
-            x: max(margin, renderSize.width - width - margin),
+            x: onLeft ? margin : max(margin, renderSize.width - width - margin),
             y: margin,
             width: width,
             height: height
@@ -267,8 +214,8 @@ extension ExportEngine {
 
         let label = CATextLayer()
         label.name = "cameraman-watermark-url"
-        label.string = "github.com/dPeluChe/cameraman"
-        label.font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
+        label.string = address
+        label.font = font
         label.fontSize = fontSize
         label.foregroundColor = NSColor.white.cgColor
         label.alignmentMode = .left
@@ -283,243 +230,5 @@ extension ExportEngine {
         badge.addSublayer(label)
 
         return badge
-    }
-
-    // MARK: - Shape Overlays
-
-    /// Create shape overlay layer for burn-in shape overlays (arrow/rect/line/text)
-    /// Deprecated: use createCombinedOverlayLayer instead
-    @available(*, deprecated, message: "Use createCombinedOverlayLayer to build a unified layer tree")
-    func createShapeOverlayLayer(
-        for project: Project,
-        renderSize: CoreFoundation.CGSize,
-        compositionDuration: CMTime
-    ) async throws -> AVVideoCompositionCoreAnimationTool? {
-        let overlays = project.overlays
-        guard !overlays.isEmpty else {
-            logger.debug("No shape overlays in project, skipping")
-            return nil
-        }
-
-        logger.debug("Creating shape overlay layer for \(overlays.count) overlays")
-
-        let parentLayer = CALayer()
-        parentLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-
-        let videoLayer = CALayer()
-        videoLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-        parentLayer.addSublayer(videoLayer)
-
-        let overlayLayer = CALayer()
-        overlayLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-        parentLayer.addSublayer(overlayLayer)
-
-        for overlay in overlays {
-            guard let layer = buildShapeOverlayLayer(
-                overlay: overlay,
-                renderSize: renderSize,
-                compositionDuration: compositionDuration
-            ) else { continue }
-            overlayLayer.addSublayer(layer)
-        }
-
-        let animationTool = AVVideoCompositionCoreAnimationTool(
-            postProcessingAsVideoLayer: videoLayer,
-            in: parentLayer
-        )
-
-        logger.debug("Shape overlay layer created with \(overlays.count) overlays")
-        return animationTool
-    }
-
-    func buildShapeOverlayLayer(
-        overlay: Project.Overlay,
-        renderSize: CoreFoundation.CGSize,
-        compositionDuration: CMTime
-    ) -> CALayer? {
-        let startTime = CMTime(seconds: overlay.start, preferredTimescale: 600)
-        let endTime = CMTime(seconds: overlay.end, preferredTimescale: 600)
-        let duration = endTime.seconds - startTime.seconds
-
-        guard duration > 0 else { return nil }
-
-        let shapeLayer = CALayer()
-        shapeLayer.frame = CoreFoundation.CGRect(origin: .zero, size: renderSize)
-
-        let baseSize = OverlayBaseSize.size(for: overlay.type, canvasSize: renderSize)
-
-        let scaledW = baseSize.width * overlay.transform.scale
-        let scaledH = baseSize.height * overlay.transform.scale
-
-        let center = OverlayCanvasGeometry.renderPoint(
-            x: overlay.transform.x,
-            y: overlay.transform.y,
-            in: renderSize
-        )
-
-        let containerLayer = CALayer()
-        containerLayer.frame = CoreFoundation.CGRect(
-            x: center.x - scaledW / 2,
-            y: center.y - scaledH / 2,
-            width: scaledW,
-            height: scaledH
-        )
-
-        if overlay.transform.rotation != 0 {
-            containerLayer.transform = CATransform3DMakeRotation(CGFloat(overlay.transform.rotation) * .pi / 180.0, 0, 0, 1)
-        }
-
-        if overlay.style.shadow {
-            containerLayer.shadowColor = NSColor.black.cgColor
-            containerLayer.shadowOffset = CoreFoundation.CGSize(width: 4, height: 4)
-            containerLayer.shadowRadius = 8
-            containerLayer.shadowOpacity = 0.5
-        }
-
-        let strokeColor = NSColor(hex: overlay.style.stroke).cgColor
-        let strokeWidth = overlay.style.strokeWidth * max(1, renderSize.width / 1920)
-
-        switch overlay.type {
-        case .arrow:
-            let path = CGMutablePath()
-            let shaftW = scaledW * 0.7
-            let shaftH = scaledH * 0.2
-            let headH = scaledH * 0.8
-
-            path.move(to: CGPoint(x: -scaledW / 2, y: -shaftH / 2))
-            path.addLine(to: CGPoint(x: shaftW / 2, y: -shaftH / 2))
-            path.addLine(to: CGPoint(x: shaftW / 2, y: -headH / 2))
-            path.addLine(to: CGPoint(x: scaledW / 2, y: 0))
-            path.addLine(to: CGPoint(x: shaftW / 2, y: headH / 2))
-            path.addLine(to: CGPoint(x: shaftW / 2, y: shaftH / 2))
-            path.addLine(to: CGPoint(x: -scaledW / 2, y: shaftH / 2))
-            path.closeSubpath()
-
-            let shapePathLayer = CAShapeLayer()
-            shapePathLayer.path = path
-            shapePathLayer.fillColor = strokeColor
-            shapePathLayer.frame = CoreFoundation.CGRect(origin: .zero, size: CGSize(width: scaledW, height: scaledH))
-            containerLayer.addSublayer(shapePathLayer)
-
-        case .rect:
-            let rectLayer = CALayer()
-            rectLayer.frame = CoreFoundation.CGRect(origin: .zero, size: CGSize(width: scaledW, height: scaledH))
-            rectLayer.borderColor = strokeColor
-            rectLayer.borderWidth = strokeWidth
-            rectLayer.cornerRadius = 10 * overlay.transform.scale
-            if let bg = overlay.style.bg {
-                rectLayer.backgroundColor = NSColor(hex: bg).cgColor
-            }
-            containerLayer.addSublayer(rectLayer)
-
-        case .line:
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: 0, y: scaledH / 2))
-            path.addLine(to: CGPoint(x: scaledW, y: scaledH / 2))
-
-            let shapePathLayer = CAShapeLayer()
-            shapePathLayer.path = path
-            shapePathLayer.strokeColor = strokeColor
-            shapePathLayer.lineWidth = strokeWidth
-            shapePathLayer.frame = CoreFoundation.CGRect(origin: .zero, size: CGSize(width: scaledW, height: scaledH))
-            containerLayer.addSublayer(shapePathLayer)
-
-        case .text:
-            let fontSize = (overlay.style.size ?? 24) * max(1, renderSize.width / 1920)
-            let font = NSFont.systemFont(ofSize: fontSize, weight: .regular)
-            let textLayer = CATextLayer()
-            textLayer.string = overlay.style.text ?? "Text"
-            textLayer.font = font
-            textLayer.fontSize = fontSize
-            textLayer.foregroundColor = NSColor(hex: overlay.style.color ?? "#FFFFFF").cgColor
-            textLayer.alignmentMode = .center
-            textLayer.frame = CoreFoundation.CGRect(origin: .zero, size: CGSize(width: scaledW, height: scaledH))
-            if let bg = overlay.style.bg {
-                textLayer.backgroundColor = NSColor(hex: bg).cgColor
-            }
-            containerLayer.addSublayer(textLayer)
-
-        case .image:
-            // Image overlays for export: load the asset and place it as a
-            // CALayer contents. GIF animation isn't reproduced by CALayer.contents
-            // here (it would need a CAKeyframeAnimation over .contents) — for
-            // GIFs the export currently shows the first frame. PNG/JPG/SVG
-            // render correctly.
-            if let path = overlay.style.imagePath,
-               FileManager.default.fileExists(atPath: path),
-               let nsImage = NSImage(contentsOfFile: path) {
-                var proposed = CGRect(origin: .zero, size: CGSize(width: scaledW, height: scaledH))
-                if let cg = nsImage.cgImage(forProposedRect: &proposed, context: nil, hints: nil) {
-                    let imageLayer = CALayer()
-                    imageLayer.contents = cg
-                    imageLayer.contentsGravity = .resizeAspect
-                    imageLayer.frame = CGRect(origin: .zero, size: CGSize(width: scaledW, height: scaledH))
-                    imageLayer.opacity = Float(overlay.style.imageOpacity ?? 1.0)
-                    containerLayer.addSublayer(imageLayer)
-                }
-            }
-        }
-
-        shapeLayer.addSublayer(containerLayer)
-
-        let animation = overlay.animation
-        switch animation?.type ?? .none {
-        case .none:
-            shapeLayer.opacity = 1.0
-        case .fadeIn:
-            shapeLayer.opacity = 0.0
-            let fadeIn = CABasicAnimation(keyPath: "opacity")
-            fadeIn.fromValue = 0.0
-            fadeIn.toValue = 1.0
-            fadeIn.duration = animation?.fadeInDuration ?? 0.3
-            fadeIn.beginTime = AVCoreAnimationBeginTimeAtZero + startTime.seconds
-            fadeIn.isRemovedOnCompletion = false
-            fadeIn.fillMode = .forwards
-            shapeLayer.add(fadeIn, forKey: "fadeIn_\(overlay.id.uuidString)")
-        case .fadeOut:
-            shapeLayer.opacity = 1.0
-            let fadeOut = CABasicAnimation(keyPath: "opacity")
-            fadeOut.fromValue = 1.0
-            fadeOut.toValue = 0.0
-            fadeOut.duration = animation?.fadeOutDuration ?? 0.3
-            fadeOut.beginTime = AVCoreAnimationBeginTimeAtZero + endTime.seconds - (animation?.fadeOutDuration ?? 0.3)
-            fadeOut.isRemovedOnCompletion = false
-            fadeOut.fillMode = .forwards
-            shapeLayer.add(fadeOut, forKey: "fadeOut_\(overlay.id.uuidString)")
-        case .fadeInOut:
-            shapeLayer.opacity = 0.0
-            let fadeIn = CABasicAnimation(keyPath: "opacity")
-            fadeIn.fromValue = 0.0
-            fadeIn.toValue = 1.0
-            fadeIn.duration = animation?.fadeInDuration ?? 0.3
-            fadeIn.beginTime = AVCoreAnimationBeginTimeAtZero + startTime.seconds
-            fadeIn.isRemovedOnCompletion = false
-            fadeIn.fillMode = .forwards
-            shapeLayer.add(fadeIn, forKey: "fadeIn_\(overlay.id.uuidString)")
-
-            let fadeOut = CABasicAnimation(keyPath: "opacity")
-            fadeOut.fromValue = 1.0
-            fadeOut.toValue = 0.0
-            fadeOut.duration = animation?.fadeOutDuration ?? 0.3
-            fadeOut.beginTime = AVCoreAnimationBeginTimeAtZero + endTime.seconds - (animation?.fadeOutDuration ?? 0.3)
-            fadeOut.isRemovedOnCompletion = false
-            fadeOut.fillMode = .forwards
-            shapeLayer.add(fadeOut, forKey: "fadeOut_\(overlay.id.uuidString)")
-        case .drawOn:
-            shapeLayer.opacity = 1.0
-        }
-
-        return shapeLayer
-    }
-
-    // MARK: - Deprecated
-
-    @available(*, deprecated, message: "Use createCombinedOverlayLayer to build a unified layer tree upfront")
-    func mergeAnimationTools(
-        existing: AVVideoCompositionCoreAnimationTool,
-        new: AVVideoCompositionCoreAnimationTool
-    ) -> AVVideoCompositionCoreAnimationTool? {
-        logger.warning("mergeAnimationTools is deprecated — use createCombinedOverlayLayer instead")
-        return new
     }
 }

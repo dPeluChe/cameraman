@@ -52,6 +52,29 @@ final class MusicRendererTests: XCTestCase {
         XCTAssertGreaterThan(audio[(48_000 * 9 + 24_000)...].map(abs).max() ?? 0, 0.1, "a note in a later window must play")
     }
 
+    /// A style renders in segments; the same score as code renders in one pass. Both must be the same music.
+    func testSegmentsJoinWithoutASeam() async throws {
+        let options = MusicRenderOptions(duration: 92, seed: 3)
+        let urls = [tempURL(), tempURL()]
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+        try await MusicRenderer.render(MusicSource(score: .style(.lofi), options: options), to: urls[0])
+        try await MusicRenderer.render(MusicSource(score: .code("Score.styles.lofi(m, options);"), options: options), to: urls[1])
+        let (joined, whole) = (try samples(of: urls[0]), try samples(of: urls[1]))
+        XCTAssertEqual(joined.count, whole.count)
+
+        func difference(from start: Double, to end: Double) -> Float {
+            let range = Int(start * 48_000)..<Int(end * 48_000)
+            let gap = range.reduce(Float(0)) { $0 + pow(joined[$1] - whole[$1], 2) }
+            return (gap / range.reduce(Float(0)) { $0 + pow(whole[$1], 2) }).squareRoot()
+        }
+        // Halves meet at 44 or 48 s. What differs is vinyl and drum noise, which is random anyway.
+        for start in [20.0, 43.5, 47.5, 60] {
+            let gap = difference(from: start, to: start + 1)
+            print("seam", start, gap)
+            XCTAssertLessThan(gap, 0.25, "at \(start) s")
+        }
+    }
+
     func testASampleIsRenderedOnceAndKept() async throws {
         let file = try await MusicRenderer.sample(of: .tech)
         let track = try await AVURLAsset(url: file).load(.duration).seconds

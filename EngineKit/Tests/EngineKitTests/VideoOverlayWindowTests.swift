@@ -73,6 +73,53 @@ final class VideoOverlayWindowTests: XCTestCase {
         XCTAssertLessThan(after.g, 60, "no frozen last frame of the clip")
     }
 
+    /// Frames render in parallel: stopping halfway must finish every request, or the reader hangs.
+    func testStoppingHalfwayDoesNotHangTheNextRead() async throws {
+        let screen = directory.appendingPathComponent("screen.mov")
+        try await writeMovie(to: screen, color: CIColor(red: 1, green: 0, blue: 0), frames: 40)
+        let composition = AVMutableComposition()
+        let screenID = try await addTrack(screen, to: composition, at: .zero)
+        let canvas = CGSize(width: 1920, height: 1080)
+        let videoComposition = AVMutableVideoComposition()
+        videoComposition.customVideoCompositorClass = MaskedVideoCompositor.self
+        videoComposition.renderSize = canvas
+        videoComposition.frameDuration = CMTime(value: 1, timescale: 10)
+        videoComposition.instructions = [MaskedVideoCompositionInstruction(
+            timeRange: CMTimeRange(start: .zero, duration: composition.duration),
+            screenTrackID: screenID, cameraTrackID: nil, renderSize: canvas,
+            screenTransform: .identity, cameraTransform: nil, cameraRect: nil,
+            maskShape: .none, cornerRadius: 0, layoutType: "fullscreen")]
+        let tracks = try await composition.loadTracks(withMediaType: .video)
+
+        func read(upTo limit: Int) throws -> [Double] {
+            let reader = try AVAssetReader(asset: composition)
+            let output = AVAssetReaderVideoCompositionOutput(
+                videoTracks: tracks, videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+            output.videoComposition = videoComposition
+            reader.add(output)
+            XCTAssertTrue(reader.startReading())
+            var times: [Double] = []
+            while times.count < limit, let sample = output.copyNextSampleBuffer() {
+                times.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+            }
+            reader.cancelReading()
+            return times
+        }
+        let finished = expectation(description: "every read returns")
+        nonisolated(unsafe) let readAll = { () throws -> [Double] in
+            for stop in 1...8 { _ = try read(upTo: stop) }
+            return try read(upTo: .max)
+        }
+        nonisolated(unsafe) var times: [Double] = []
+        DispatchQueue.global().async {
+            times = (try? readAll()) ?? []
+            finished.fulfill()
+        }
+        await fulfillment(of: [finished], timeout: 30)
+        XCTAssertEqual(times.count, 40)
+        XCTAssertEqual(times, times.sorted(), "frames arrive in order")
+    }
+
     func testAtACutTheNextClipOwnsTheFrame() {
         let left = CGRect(x: 0, y: 0, width: 0.5, height: 1)
         let right = CGRect(x: 0.5, y: 0, width: 0.5, height: 1)

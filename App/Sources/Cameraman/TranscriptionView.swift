@@ -190,12 +190,12 @@ struct TranscriptionView: View {
                 Menu {
                     Button("SRT Format") {
                         Task {
-                            await viewModel.exportCaptions(format: .srt)
+                            await viewModel.exportCaptions(format: .srt, project: editor.project)
                         }
                     }
                     Button("VTT Format") {
                         Task {
-                            await viewModel.exportCaptions(format: .vtt)
+                            await viewModel.exportCaptions(format: .vtt, project: editor.project)
                         }
                     }
                 } label: {
@@ -241,9 +241,12 @@ struct TranscriptionView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(transcript.segments.enumerated()), id: \.element.id) { index, segment in
+                            let time = editor.project.timelineTime(ofRecorded: segment.start)
+                                ?? editor.project.timelineTime(ofRecorded: (segment.start + segment.end) / 2)
                             TranscriptSegmentRow(
                                 segment: segment,
                                 index: index,
+                                time: time,
                                 isSelected: viewModel.selectedSegmentId == segment.id,
                                 isEditing: viewModel.editingSegmentId == segment.id,
                                 editedText: viewModel.editedText(for: segment),
@@ -251,7 +254,7 @@ struct TranscriptionView: View {
                                     viewModel.updateSegmentText(segmentId: segment.id, text: newText)
                                 },
                                 onTap: {
-                                    playheadTime = segment.start
+                                    if let time { playheadTime = time }
                                     viewModel.selectedSegmentId = segment.id
                                 },
                                 onEdit: {
@@ -283,12 +286,12 @@ struct TranscriptionView: View {
         .confirmationDialog("Export Captions", isPresented: $viewModel.showingExportOptions, titleVisibility: .visible) {
             Button("SRT Format") {
                 Task {
-                    await viewModel.exportCaptions(format: .srt)
+                    await viewModel.exportCaptions(format: .srt, project: editor.project)
                 }
             }
             Button("VTT Format") {
                 Task {
-                    await viewModel.exportCaptions(format: .vtt)
+                    await viewModel.exportCaptions(format: .vtt, project: editor.project)
                 }
             }
         }
@@ -336,15 +339,9 @@ struct TranscriptionView: View {
     /// honoring any inline edits the user made to segment text.
     private func generateSubtitles() {
         guard let transcript = viewModel.transcript else { return }
-        let cues = transcript.segments.map { segment in
-            ProjectEditor.TranscriptCue(
-                text: viewModel.editedText(for: segment),
-                start: segment.start,
-                end: segment.end
-            )
-        }
+        let edited = transcript.applying(viewModel.editedTexts)
         Task {
-            _ = await editor.generateSubtitles(from: cues)
+            _ = await editor.generateSubtitles(from: edited)
             await MainActor.run { dismiss() }
         }
     }

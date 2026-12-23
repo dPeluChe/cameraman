@@ -15,7 +15,7 @@ add_music (MCP, in-app server only)
   → EditorModel.importAudioClip(volume:) → Music track
 ```
 
-10 minutes of `lofi` render in about 30 s. The limit is 600 s per render. Longer music is split into equal pieces within it (`MusicSource.sections(of:)`), rendered with consecutive seeds (`MusicRenderer.renderChain`) and placed back to back on one Music track as a single edit, so a 25-minute video gets three 8:20 pieces. The same
+10 minutes of `lofi` render in about 12 s. A style longer than 90 s renders in up to four segments at once, each on its own thread, joined with a 50 ms crossfade (`segment` and `render` in ScoreKit); custom code renders in one pass, because it can hold a note for any time. The limit is 600 s per render. Longer music is split into equal pieces within it (`MusicSource.sections(of:)`), rendered with consecutive seeds (`MusicRenderer.renderChain`) and placed back to back on one Music track as a single edit, so a 25-minute video gets three 8:20 pieces. The same
 score and seed give the same music.
 
 ## Reusable pieces
@@ -55,12 +55,12 @@ Start from a style and add to it: `Score.styles.lofi(m, options); m.impact(12);`
 | Chance | `m.pick(list)`, `m.chance(p)`, `m.vary(value, amount)`, `m.random()` |
 | Pitch | `m.key('A minor')`, `m.degree(d, octave)`, `m.triad(degree, octave, size)`, `m.chord('Fmaj7', octave)`, `m.voiced(chord)`, `m.midi('A3')` |
 | Scales | major, minor, dorian, mixolydian, lydian, pentatonic, minorPentatonic |
-| Routing | `m.bus({ gain, pan, lowpass, highpass, reverb, delay })`, used through `{ bus }` on every instrument |
+| Routing | `m.bus({ gain, pan, lowpass, highpass, reverb, delay, warmth, wow })` (`warmth` 0-1 is tape saturation, `wow` 0-1 pitch drift), used through `{ bus }` on every instrument |
 | Sustained | `m.pad(chord, t, dur, opts)`, `m.strings(chord, t, dur, opts)`, `m.keys(pitch, t, dur, opts)`, `m.bass(pitch, t, dur, opts)`, `m.vinyl(t, dur, opts)` (hiss; `crackle: 1` adds clicks), `m.riser(t, dur, opts)` |
 | Struck | `m.pluck(pitch, t, opts)`, `m.bell(pitch, t, opts)`, `m.kick(t, opts)`, `m.snare(t, opts)`, `m.hat(t, opts)`, `m.shaker(t, opts)`, `m.impact(t, opts)` |
 
 Every instrument takes `vel` and `bus`. Keep pitches around octave 4, not 2-3: most laptop speakers lose what is
-below 120 Hz. Output is levelled to the same loudness, so `volume` on the clip means the same for every score.
+below 120 Hz. Output is levelled to −16 LUFS, so `volume` on the clip means the same for every score.
 
 ## In the app
 

@@ -22,15 +22,9 @@ extension PreviewEngine {
         // Imported-video overlay tracks render via the custom compositor, so any
         // path below that would otherwise use standard layer instructions must
         // switch to MaskedVideoCompositor when videoOverlays exist.
-        // Subtitle visibility toggle (the Subtitles track "eye"): when hidden,
-        // exclude subtitles from what the compositor draws.
-        let subtitlesHidden = mutedVideoTracks.contains(.subtitle)
-        let activeOverlayConfigs: [OverlayConfig] = subtitlesHidden
-            ? project.overlays.map { OverlayConfig(overlay: $0) }
-            : project.overlayConfigs
+        let activeOverlayConfigs = project.overlayConfigs
 
-        let needsCompositor = !project.overlays.isEmpty
-            || (!subtitlesHidden && !project.subtitles.isEmpty)
+        let needsCompositor = !activeOverlayConfigs.isEmpty
             || !videoOverlays.isEmpty
             || project.hasMixedScreenResolutions || project.hasVisualAdjustments || project.hasCameraEffects
             || (project.syntheticCursor?.enabled == true && cursorPlan != nil)
