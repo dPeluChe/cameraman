@@ -203,7 +203,7 @@ public struct ExportOptions: Equatable, Sendable {
     /// Whether to add Cameraman's promotional badge to the final render.
     public let includeCameramanWatermark: Bool
     /// Whether the timeline's subtitle cues are burned in.
-    public let includeSubtitles: Bool
+    public let includeSubtitles: Bool?
     /// Integrated loudness to deliver at (LUFS); nil keeps the mix's own level.
     public let loudnessTarget: Double?
 
@@ -219,7 +219,7 @@ public struct ExportOptions: Equatable, Sendable {
         videoMuteState: VideoMuteState? = nil,
         qualityMultiplier: Double = 1.0,
         includeCameramanWatermark: Bool = false,
-        includeSubtitles: Bool = true,
+        includeSubtitles: Bool? = nil,
         loudnessTarget: Double? = nil
     ) {
         self.burnCaptions = burnCaptions
@@ -326,10 +326,10 @@ public struct GIFExportOptions: Equatable, Sendable {
 }
 
 extension Project {
-    /// The project as an export draws it: the option decides over what the editor shows.
+    /// The project as an export draws it: the option decides, or else what the editor shows.
     func prepared(for options: ExportOptions) -> Project {
         var project = self
-        project.subtitlesHidden = !options.includeSubtitles
+        if let include = options.includeSubtitles { project.subtitlesHidden = !include }
         return project
     }
 }

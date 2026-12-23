@@ -276,7 +276,7 @@ extension MCPTools {
                     "preset": strEnum("Output preset (default web_1080_h264)",
                                       presetIds),
                     "burnCaptions": bool("Burn the legacy project captions into the video (default false). Timeline subtitles are separate: see includeSubtitles"),
-                    "includeSubtitles": bool("Burn the timeline's subtitles into the video or GIF (default true)"),
+                    "includeSubtitles": bool("Burn the timeline's subtitles into the video or GIF (default: as shown in the editor)"),
                     "loudness": strEnum("Deliver the sound at a loudness target, peaks held under -1 dBTP: web -14 LUFS (YouTube), podcast -16, broadcast -23. Default: as mixed", LoudnessTarget.allCases.map(\.rawValue)),
                     "filename": str("Optional output filename")
                  ],

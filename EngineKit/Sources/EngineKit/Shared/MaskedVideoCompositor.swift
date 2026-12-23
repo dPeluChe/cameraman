@@ -344,7 +344,15 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
     ]
 
-    private static let renderQueue = DispatchQueue(label: "dev.dpeluche.cameraman.compositor", qos: .userInitiated, attributes: .concurrent)
+    /// Every frame in flight holds full-canvas buffers, so only a few render at once.
+    private let renderQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "dev.dpeluche.cameraman.compositor"
+        queue.qualityOfService = .userInitiated
+        queue.maxConcurrentOperationCount = 4
+        return queue
+    }()
+    private let bufferLock = NSLock()
     /// Requests from before the last cancel are dropped.
     private var generation = 0
     let ciContext = SharedRenderContext.context
@@ -382,7 +390,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         let started = cacheLock.withLock { generation }
         nonisolated(unsafe) let request = request
         nonisolated(unsafe) let compositor = self
-        Self.renderQueue.async {
+        renderQueue.addOperation {
             guard compositor.cacheLock.withLock({ compositor.generation }) == started else {
                 request.finishCancelledRequest()
                 return
@@ -406,7 +414,7 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
         }
         #endif
 
-        guard let outputBuffer = request.renderContext.newPixelBuffer() else {
+        guard let outputBuffer = bufferLock.withLock({ request.renderContext.newPixelBuffer() }) else {
             request.finish(with: NSError(domain: "MaskedVideoCompositor", code: -2,
                                         userInfo: [NSLocalizedDescriptionKey: "Failed to create output buffer"]))
             return
@@ -653,8 +661,11 @@ public class MaskedVideoCompositor: NSObject, AVVideoCompositing {
 
 #if DEBUG
         let logKey = Int(time)
-        if logKey != lastZoomLogSecond {
-            lastZoomLogSecond = logKey
+        let isNewSecond = cacheLock.withLock {
+            defer { lastZoomLogSecond = logKey }
+            return logKey != lastZoomLogSecond
+        }
+        if isNewSecond {
             LogDebug(.preview, "applyZoom t=\(String(format: "%.2f", time)) level=\(String(format: "%.2f", zoomLevel)) rawFocus=(\(String(format: "%.3f", focusPoint.x)),\(String(format: "%.3f", focusPoint.y))) canvasFocus=(\(Int(focusX)),\(Int(focusY))) renderSize=\(Int(renderSize.width))x\(Int(renderSize.height))")
         }
 #endif

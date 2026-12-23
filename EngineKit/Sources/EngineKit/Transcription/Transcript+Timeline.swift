@@ -14,7 +14,7 @@ private typealias Word = TranscriptionEngine.Transcript.Word
 public extension TranscriptionEngine.Transcript {
     /// The words that still play in `project`, at timeline times. The transcript covers the first take only.
     func onTimeline(of project: Project) -> TranscriptionEngine.Transcript {
-        var placed: [(source: Int, segment: Segment)] = []
+        var placed: [(source: Int, heardUntil: TimeInterval, segment: Segment)] = []
         for clip in project.firstTakeClips where clip.recordingRef?.audioMuted != true {
             guard let ref = clip.recordingRef else { continue }
             let place = { (time: TimeInterval) in
@@ -23,10 +23,13 @@ public extension TranscriptionEngine.Transcript {
             for segment in segments where segment.start < ref.sourceOut && segment.end > ref.sourceIn {
                 guard let kept = segment.part(from: ref.sourceIn, to: ref.sourceOut, place: place) else { continue }
                 // A sentence cut in the middle (a removed pause) reads as one again.
-                if let last = placed.last, last.source == segment.id, kept.start - last.segment.end < 0.3 {
-                    placed[placed.count - 1].segment = last.segment.joined(with: kept)
+                // A repeated or reordered clip says it again instead.
+                let heardUntil = min(segment.end, ref.sourceOut)
+                if let last = placed.last, last.source == segment.id, kept.start - last.segment.end < 0.6,
+                   max(segment.start, ref.sourceIn) >= last.heardUntil - 0.001 {
+                    placed[placed.count - 1] = (segment.id, heardUntil, last.segment.joined(with: kept))
                 } else {
-                    placed.append((segment.id, kept))
+                    placed.append((segment.id, heardUntil, kept))
                 }
             }
         }
@@ -90,11 +93,9 @@ public extension Project {
 extension TranscriptionEngine.Transcript.Segment {
     /// Nil when nothing audible of the segment is left between the two source times.
     fileprivate func part(from sourceIn: TimeInterval, to sourceOut: TimeInterval, place: (TimeInterval) -> TimeInterval) -> Segment? {
-        let isWhole = start >= sourceIn && end <= sourceOut
         guard let words, !words.isEmpty else {
-            // Without word times, a sliver of a segment is not worth its whole text.
-            let heard = min(end, sourceOut) - max(start, sourceIn)
-            guard isWhole || heard >= (end - start) / 2 else { return nil }
+            // Without word times the text cannot be split: it goes whole where its middle plays.
+            guard (sourceIn..<sourceOut).contains((start + end) / 2) else { return nil }
             return Segment(id: id, start: place(start), end: place(end), text: text)
         }
         let kept = words.filter { (sourceIn..<sourceOut).contains(($0.start + $0.end) / 2) }

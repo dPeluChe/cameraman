@@ -34,8 +34,7 @@ extension MCPTools {
             throw MCPToolError("Unknown preset '\(presetId)'. Valid presets: \(Self.presetIds.joined(separator: ", "))")
         }
         let burnCaptions = args.optBool("burnCaptions") ?? false
-        let project = try await ProjectLibrary.shared.getProject(projectId: projectId)
-        let includeSubtitles = args.optBool("includeSubtitles") ?? !project.subtitlesHidden
+        let includeSubtitles = args.optBool("includeSubtitles")
         let filename = args.optStr("filename")
         var loudness: LoudnessTarget?
         if let name = args.optStr("loudness") {

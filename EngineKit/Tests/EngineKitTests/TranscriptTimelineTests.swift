@@ -53,6 +53,22 @@ final class TranscriptTimelineTests: XCTestCase {
         XCTAssertEqual(placed.segments[1].start, 5, accuracy: 0.001)
     }
 
+    func testARepeatedClipSaysItTwiceAndUntimedTextIsPlacedOnce() {
+        let twice = transcript(sentence(0, words: 0..<5)).onTimeline(of: project([clip(at: 0, from: 0, to: 5), clip(at: 5, from: 0, to: 5)]))
+        XCTAssertEqual(twice.segments.map(\.text), ["w0 w1 w2 w3 w4", "w0 w1 w2 w3 w4"])
+        XCTAssertEqual(twice.segments.map(\.start), [0, 5])
+
+        let untimed = transcript(.init(id: 0, start: 0, end: 10, text: "whole phrase"))
+            .onTimeline(of: project([clip(at: 0, from: 0, to: 5), clip(at: 5, from: 5, to: 10)]))
+        XCTAssertEqual(untimed.segments.map(\.text), ["whole phrase"])
+    }
+
+    func testAWordOnTheCutPlaysOnce() {
+        let placed = transcript(sentence(0, words: 0..<6))
+            .onTimeline(of: project([clip(at: 0, from: 0, to: 2.3), clip(at: 2.3, from: 2.3, to: 6)]))
+        XCTAssertEqual(placed.segments.map(\.text), ["w0 w1 w2 w3 w4 w5"])
+    }
+
     func testOtherTakesAreNotTranscribed() {
         XCTAssertTrue(transcript(sentence(0, words: 0..<4)).onTimeline(of: project([clip(at: 0, from: 0, to: 10, take: UUID())])).segments.isEmpty)
     }
@@ -80,6 +96,7 @@ final class TranscriptTimelineTests: XCTestCase {
         XCTAssertEqual(edited.overlayConfigs.count, 1)
         edited.subtitlesHidden = true
         XCTAssertEqual(edited.overlayConfigs.count, 0)
+        XCTAssertEqual(edited.prepared(for: ExportOptions()).overlayConfigs.count, 0, "as shown in the editor")
         XCTAssertEqual(edited.prepared(for: ExportOptions(includeSubtitles: true)).overlayConfigs.count, 1)
         let reloaded = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(edited))
         XCTAssertTrue(reloaded.subtitlesHidden)
