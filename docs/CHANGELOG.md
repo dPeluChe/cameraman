@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (**42 → 43 tools**).
 
 ### Changed
+- **Better music in every style** — ambient, corporate, tech, cinematic and acoustic now move through sections with their own chords, rhythms and fills, as lo-fi does, instead of repeating one loop. Plucked strings are in tune in the high notes. Music already in a project stays as it is until you generate it again.
 - **Exports are about four times faster** — a minute of 1080p60 with a cut-out camera, subtitles and the badge took 108 s and takes 27 s on an M1 Max. Frames render in parallel, the camera is cut out at the detail its size on screen needs, and subtitles, drawings and the badge are drawn in the same pass as the video.
 - **Export window** — clearer sections that fit without scrolling, the Export button always in view, a real progress bar with the time left, and all of it in English. The badge moves to the left when your camera is in the bottom right corner.
 - **Lo-fi music** — it now has verses, a bridge, drum fills and a walking bass instead of one loop, with a warmer, slightly worn sound. Long pieces compose about twice as fast. Every style now comes out at the same loudness (−16 LUFS), encoded at 256 kbps.

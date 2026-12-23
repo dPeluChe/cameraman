@@ -30,6 +30,25 @@ score and seed give the same music.
 
 A new style is a function in `ScoreKit+Styles.swift` plus a case in `MusicStyle`.
 
+## How the styles are arranged
+
+Every style moves through sections, eight bars long unless the table says otherwise, and comes back to its main one.
+Patterns (bass, arpeggio, strum, bell phrase) are picked again at each section. Where there are drums, a fill or a
+riser leads into the next. `form(plan)` in `ScoreKit+Styles.swift`
+says where a bar falls; lo-fi keeps its own version.
+
+| Style | Sections |
+|---|---|
+| `ambient` | still, open, away (other chords, the first half over a held bass), open. No drums; a bell phrase returns within its section. Under 16 bars: open, away |
+| `lofi` | verse, verse, bridge (opens without drums), verse |
+| `corporate` | verse, lift, bridge (with piano; drums out for its first four bars), lift |
+| `tech` | groove, full, break (half its drums out, then a build), full |
+| `cinematic` | calm, pulse, full, dark, pulse, full. The strings and bass drop out for a beat and a half before each full part, under a riser. Sections last four bars in pieces under 24 bars; under 10 bars it is only pulse, full, and under 5 bars each lasts two |
+| `acoustic` | picked, strummed, bridge (sparse), strummed |
+
+A style must not hold a note for longer than two bars and its release, or default to under 48 bpm: `render` settles each
+segment for two bars at `options.bpm` (48 when not passed) plus 8 s.
+
 ## Writing a score
 
 `code` is the body of `function (m, options)`. `options` has `duration`, `seed`, `intensity`, and `bpm` and `key` when
