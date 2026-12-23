@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Xcode app project:** `CameramanApp/CameramanApp.xcodeproj` (scheme: `CameramanApp`)
 - **EngineKit package:** `EngineKit/` (Swift Package)
-- **MCP server package:** `MCPServer/` (Swift Package, binary `cameraman-mcp`) — stdio JSON-RPC MCP server reusing EngineKit; see `MCPServer/README.md`
+- **MCP server package:** `MCPServer/` (Swift Package, binary `cameraman-mcp`) — MCP server reusing EngineKit: stdio standalone, loopback HTTP inside the app (`MCPHostService`); see `MCPServer/README.md`
 - **Landing page (separate repo):** [`dPeluChe/cameraman-landing`](https://github.com/dPeluChe/cameraman-landing) — Astro 7 (static, en/es), deployed to [cameraman.dev](https://cameraman.dev) via Vercel. The static `docs/index.html` in this repo is the legacy GitHub Pages landing (superseded but kept for backwards compatibility).
 
 ## Build & Test Commands
@@ -63,7 +63,7 @@ Recordings are saved under Application Support (`AppDirectories.recordings`):
 
 `~/Library/Application Support/Cameraman/Recordings/recording_<ISO8601>/` (Debug builds: `Cameraman-Debug`)
 
-The app is not sandboxed since 0.8 (it runs the user's agent CLIs). On first launch it moves data from the old
+The app is not sandboxed since the 0.8 line, 0.7.1 test builds included (it runs the user's agent CLIs). On first launch it moves data from the old
 container `~/Library/Containers/<bundle id>/Data` (`ContainerMigration`).
 
 The recording produces separate track files:

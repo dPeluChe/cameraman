@@ -4,7 +4,6 @@
 > source for product copy.
 
 Written for App Store Connect.
-Fields marked ⚠️ need a URL before submitting.
 
 ---
 
@@ -35,7 +34,7 @@ split, reorder, apply effects, and import your own footage — without
 ever touching the original files. Annotate with arrows, text, and
 images. Transcribe on-device, and export to MP4, HEVC, or GIF.
 
-Everything stays on your Mac. No account required.
+Your recordings stay on your Mac. No account required.
 
 ──────────────────────────
 CAPTURE
@@ -188,8 +187,9 @@ All recordings, projects, and files are stored locally on your Mac.
 No account is required to use the app.
 
 The app accesses your camera, microphone, and screen solely to
-perform screen recording as requested by you. This data is never
-uploaded or shared.
+perform screen recording as requested by you. Your
+recordings are never uploaded. If you use the optional AI assistant,
+it receives the project content it needs to answer you.
 
 Speech-to-text transcription runs entirely on-device; audio is
 never sent to any server.

@@ -27,7 +27,11 @@ VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$SRC_A
 BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$SRC_APP/Contents/Info.plist")
 DMG_OUT="$DIST_DIR/${DMG_BASENAME}-${VERSION}.${BUILD}.dmg"
 
-rm -rf "${STAGING:?}" "${DMG_OUT:?}"
+DMG_NEW="$DIST_DIR/new.dmg"
+ID="$(developer_id)"
+[[ -n "$ID" || ! -f "$DMG_OUT" ]] || die "No Developer ID certificate: refusing to replace $DMG_OUT with an unsigned one"
+
+rm -rf "${STAGING:?}" "${DMG_NEW:?}"
 mkdir -p "$STAGING"
 
 # Leftover create-dmg volumes block the next run. Only ours: another project may be packaging right now.
@@ -52,17 +56,17 @@ create-dmg \
   --icon "${APP_NAME}.app" 180 215 \
   --app-drop-link 480 215 \
   --no-internet-enable \
-  "$DMG_OUT" \
+  "$DMG_NEW" \
   "$STAGING"
 
 rm -rf "${STAGING:?}" "${BG_TMP:?}"
 
-ID="$(developer_id)"
 if [[ -n "$ID" ]]; then
-  codesign --force --timestamp --sign "$ID" "$DMG_OUT"
+  codesign --force --timestamp --sign "$ID" "$DMG_NEW"
 else
   echo "⚠️  No Developer ID certificate: the DMG is unsigned and cannot be notarized"
 fi
+mv -f "$DMG_NEW" "$DMG_OUT"
 
 echo ""
 echo "✅ DMG: $DMG_OUT"

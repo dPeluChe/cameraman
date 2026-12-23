@@ -20,7 +20,7 @@
 
 ## What it does
 
-Cameraman captures your screen, camera, and audio as **separate tracks**, gives you a non-destructive timeline editor on top, and exports to standard video formats. Recording, editing and export happen on your Mac. The optional AI assistant is the exception: it uses your own Claude plan, see [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md).
+Cameraman captures your screen, camera, and audio as **separate tracks**, gives you a non-destructive timeline editor on top, and exports to standard video formats. Recording, editing and export happen on your Mac. The exceptions are optional: the AI assistant chat (your own Claude plan) and any assistant you connect over MCP. See [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md).
 
 ### Recording
 - Screen capture via ScreenCaptureKit
@@ -66,7 +66,7 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 - Native macOS look with a unified design system; **Light / Dark / System** appearance (Settings → General → Interface)
 
 ### Automate (MCP server)
-- A built-in **MCP server** (`cameraman-mcp`, bundled and signed inside the app) exposes Cameraman to AI assistants (Claude Desktop/Code, Codex) over stdio JSON-RPC — **42 tools** to create/edit/record projects, add and edit clips/tracks/overlays/effects, set the canvas, transcribe, and **export** (with job polling). Register it from Settings → Developer. See [`MCPServer/README.md`](MCPServer/README.md).
+- A built-in **MCP server** (`cameraman-mcp`, bundled and signed inside the app) exposes Cameraman to AI assistants (Claude Desktop/Code, Codex): local HTTP from the running app, or stdio with the standalone binary — **42 tools** to create/edit/record projects, add and edit clips/tracks/overlays/effects, set the canvas, transcribe, and **export** (with job polling). Register it from Settings → Developer. See [`MCPServer/README.md`](MCPServer/README.md).
 
 ---
 

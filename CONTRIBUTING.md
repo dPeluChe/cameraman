@@ -92,7 +92,7 @@ Naming and style follow the standard Swift API design guidelines. We don't use S
    trade-offs the reviewer should know about.
    ```
 
-4. Run `make build-arm` and `swift test` (from `EngineKit/`). PRs that fail CI will not be merged.
+4. Run `make build-arm` and `swift test` (from `EngineKit/`). Some suites outside CI already fail on `main` (listed in `docs/TASK_TODO.md`); don't add new failures. PRs that fail CI will not be merged.
 
 5. Open the PR against `main`. Fill in the PR template — the test plan section is the most important part. Reviewers will reproduce it.
 

@@ -1,8 +1,8 @@
 # cameraman-mcp
 
 An [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server for
-**Project Studio** (labs-cameraman). It lets an MCP client — Claude Desktop,
-Claude Code, or any MCP-capable agent — inspect and edit your Project Studio
+**Cameraman**. It lets an MCP client — Claude Desktop,
+Claude Code, or any MCP-capable agent — inspect and edit your Cameraman
 projects through tools, driving the same non-destructive `EngineKit` editing
 logic the app uses.
 

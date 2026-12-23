@@ -13,8 +13,9 @@ your Mac. No account is required to use the app. Recording, editing and exportin
 ## Camera, microphone, and screen access
 
 Cameraman accesses your camera, microphone, and screen **solely to perform screen
-recording as requested by you**. This media is written only to your Mac and is
-never uploaded, transmitted, or shared.
+recording as requested by you**. The recordings are written only to your Mac and
+are never uploaded. An AI assistant you choose to use may receive frames and transcripts
+taken from them, as described below.
 
 ## On-device transcription
 
@@ -24,8 +25,8 @@ audio used for transcription is never sent to any server. The first use download
 ## Software updates
 
 Cameraman can check for new versions by querying the public GitHub Releases API
-(`github.com/dPeluChe/cameraman/releases`). This request contains **no personal
-information** — it only fetches the list of published releases.
+(`api.github.com/repos/dPeluChe/cameraman/releases/latest`). This request contains **no personal
+information** — it only fetches the latest published release.
 
 ## Automation (MCP server)
 

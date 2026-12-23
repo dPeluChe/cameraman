@@ -45,7 +45,7 @@ Ver [`ARCHIVED/`](ARCHIVED/) para documentos históricos obsoletos.
 
 ## Branding
 
-Ver [`branding/`](branding/) para los assets de identidad (AppIcon, DMG background, wordmark). El source editable vive en `cameraman_designs.pen` (Pencil).
+Ver [`branding/`](branding/) para los assets de identidad (DMG background, wordmark). El AppIcon vive en `CameramanApp/CameramanApp/Assets.xcassets`; el source editable (`cameraman_designs.pen`, Pencil) no está en el repo.
 
 ## Reglas de escritura
 

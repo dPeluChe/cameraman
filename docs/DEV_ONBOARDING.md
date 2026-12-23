@@ -252,7 +252,7 @@ Para entender el proyecto rápido, leer en este orden:
 
 ## Permisos (sin sandbox)
 
-Desde 0.8 (en desarrollo) la app no usa App Sandbox: lanza los CLIs de agentes del usuario (`claude`), que no pueden leer su login
+Desde la línea 0.8 (incluidas las compilaciones de prueba 0.7.1) la app no usa App Sandbox: lanza los CLIs de agentes del usuario (`claude`), que no pueden leer su login
 desde un sandbox heredado. Se distribuye como DMG notarizado con hardened runtime (`make release`, ver [RELEASE.md](RELEASE.md)); no va a la Mac App Store.
 Ver `docs/RESEARCH/IN_APP_AGENT_2026-11.md`. Entitlements en `CameramanApp/CameramanApp.entitlements`:
 - `com.apple.security.device.camera`
@@ -289,7 +289,7 @@ swift test --parallel
 ```
 
 CI corre solo las suites listadas en `.github/workflows/ci.yml`; una suite nueva se agrega ahí. Fuera de CI hay fallos
-conocidos (`PreviewEngineTests`, `ProjectThumbnailTests`, `ThumbnailCacheTests` y otras), anotados en TASK_TODO.
+conocidos (`PreviewEngineTests`, `ThumbnailCacheTests` y otras), anotados en TASK_TODO.
 
 ---
 
