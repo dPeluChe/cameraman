@@ -22,7 +22,6 @@ struct RecordingControlView: View {
 
     @State private var selectedSource: RecordingSourceSelectorView.CaptureSource?
     @State private var showTeleprompter = false
-    @State private var countdownValue: Int? = nil
 
     private var isSourceSelected: Bool { selectedSource != nil }
 
@@ -42,10 +41,6 @@ struct RecordingControlView: View {
                 ScrollView { sourcePickerView.padding(20) }
             }
         }
-            // Countdown overlay
-            if let count = countdownValue {
-                countdownOverlay(count)
-            }
         }
         .frame(width: 420, height: 500)
         .background(Color(NSColor.windowBackgroundColor))
@@ -68,7 +63,7 @@ struct RecordingControlView: View {
         .onDisappear {
             TeleprompterWindowController.shared.hide()
             // Closing without recording must not send the next New Recording into that project.
-            if !viewModel.isRecording && countdownValue == nil {
+            if !viewModel.isRecording && !viewModel.isStarting {
                 recordingState.targetProjectId = nil
             }
         }
@@ -176,9 +171,9 @@ struct RecordingControlView: View {
             }
             .sectionCard(padding: Spacing.md)
 
-            // Record button (starts countdown then records)
+            // Record button
             Button {
-                startCountdown()
+                startRecording()
             } label: {
                 HStack {
                     Image(systemName: "record.circle.fill")
@@ -195,7 +190,7 @@ struct RecordingControlView: View {
                 .cornerRadius(Radius.medium)
             }
             .buttonStyle(.plain)
-            .disabled(countdownValue != nil)
+            .disabled(viewModel.isStarting)
 
             // Hotkey hints
             hotkeyHints
@@ -286,6 +281,14 @@ struct RecordingControlView: View {
             }
             .sectionCard()
 
+            if let warning = viewModel.micWarning {
+                Label("\(warning). Check the input, or stop and choose another.", systemImage: "mic.slash.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .sectionCard(padding: Spacing.md)
+            }
+
             HStack(spacing: 16) {
                 Button {
                     Task { await viewModel.pauseResumeRecording() }
@@ -362,18 +365,12 @@ struct RecordingControlView: View {
         }
     }
 
-    // MARK: - Countdown
+    // MARK: - Start and stop
 
-    private func startCountdown() {
-        countdownValue = 3
-        Task { @MainActor in
-            for i in stride(from: 3, through: 1, by: -1) {
-                countdownValue = i
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-            }
-            countdownValue = nil
+    private func startRecording() {
+        Task {
             await viewModel.startRecording()
-            if showTeleprompter {
+            if showTeleprompter, viewModel.isRecording {
                 TeleprompterWindowController.shared.viewModel.play()
             }
         }
@@ -385,21 +382,6 @@ struct RecordingControlView: View {
             await viewModel.stopRecording()
             TeleprompterWindowController.shared.viewModel.pause()
         }
-    }
-
-    private func countdownOverlay(_ count: Int) -> some View {
-        ZStack {
-            Color.black.opacity(0.7)
-            VStack(spacing: 8) {
-                Text("\(count)")
-                    .font(.system(size: 72, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                Text("Recording starts in...")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-        }
-        .ignoresSafeArea()
     }
 
     // MARK: - Helpers

@@ -22,6 +22,9 @@ internal class MicAudioRecorder {
     private let audioProcessor: AudioProcessor?
     private let audioProcessingConfig: AudioProcessingConfiguration
     private let deviceUID: String?
+    private let signal = MicSignalMonitor()
+
+    var isSilent: Bool { signal.isSilent() }
 
     /// Serial queue used to perform disk I/O off of the real-time audio tap
     /// thread. `installTap`'s callback runs on a high-priority audio thread
@@ -103,6 +106,7 @@ internal class MicAudioRecorder {
 
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self = self, self.isRecording, !self.isPaused else { return }
+            self.signal.observe(buffer)
 
             // Copy the buffer before leaving the real-time thread — the tap
             // callback's `buffer` is owned by the audio engine and may be
@@ -123,6 +127,7 @@ internal class MicAudioRecorder {
         }
 
         try audioEngine.start()
+        signal.restart()
         self.isRecording = true
         self.startTime = Date()
         logger.debug("Mic recording started (sr=\(format.sampleRate), ch=\(format.channelCount))")
@@ -137,11 +142,13 @@ internal class MicAudioRecorder {
         audioEngine?.stop()
         audioEngine?.inputNode.removeTap(onBus: 0)
         isRecording = false
+        signal.suspend()
         audioEngine = nil
 
         // Drain any in-flight writes queued from the tap callback before we
         // return — otherwise the caller may try to read a truncated file.
-        writeQueue.sync { }
+        // Releasing the file is what finishes the m4a: it must happen before the caller moves it.
+        writeQueue.sync { audioFile = nil }
 
         return outputURL
     }
@@ -151,12 +158,14 @@ internal class MicAudioRecorder {
             throw Recorder.RecorderError.recordingNotStarted
         }
         isPaused = true
+        signal.suspend()
     }
 
     func resumeRecording() async throws {
         guard isRecording, isPaused else {
             throw Recorder.RecorderError.recordingNotStarted
         }
+        signal.restart()
         isPaused = false
     }
 }

@@ -153,6 +153,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the new landing repo.
 
 ### Fixed
+- **Silent microphone warning** — while recording, Cameraman says "No sound from …" next to REC and in the Recording window when the chosen microphone sends nothing for 4 seconds (30 once it has worked), instead of letting you record in silence. The warning stays out of screen recordings.
+- **One countdown** — the Start button counted 3 seconds and then ran the Timer as well; now only the Timer counts, and Off starts right away. It starts at 3 seconds if you never chose one.
+- **Deleted projects go to the Trash** — from the app and over MCP, so a mistake can be undone with Put Back in Finder.
+- **Nothing left behind after a recording** — the cursor log kept growing until you quit the app; it now ends with the recording. The empty recording folder is removed.
 - **Imported clips end when they end** — a video clip on its own row kept showing its last frame over the whole picture until the end of the video, in exports, GIFs and playback.
 - **GIF export** — a GIF now shows the whole video like an MP4 does (camera, layout, zoom, overlays, subtitles), plays at its real speed (15 fps played 11% fast), keeps the canvas shape, and uses about 200 MB instead of 2.4 GB for a one-minute GIF. Colors come from one palette for the whole GIF.
 - **Converting files on Intel Macs** — the last-resort conversion of an imported file asked the video encoder for a quality level only Apple silicon offers; it now asks for a bitrate.

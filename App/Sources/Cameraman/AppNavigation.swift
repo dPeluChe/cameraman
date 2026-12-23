@@ -141,7 +141,7 @@ struct AppNavigation: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { project in
-                Text("This will permanently delete \"\(project.name)\".")
+                Text("\"\(project.name)\" and its files will move to the Trash. To get it back, use Put Back in Finder.")
             }
             .alert("Project Library Error", isPresented: Binding(get: {
                 viewModel.loadErrorMessage != nil
