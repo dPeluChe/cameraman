@@ -1,43 +1,50 @@
-.PHONY: help build build-arm dmg release verify ffmpeg clean clean-build clean-dist open-dist
+.PHONY: help release check build build-arm verify dmg notarize install ffmpeg clean clean-build open-dist
 
 XCODE_PROJECT := CameramanApp/CameramanApp.xcodeproj
-SCHEME        := CameramanApp
-CONFIG        := Release
 DERIVED       := CameramanApp/build
-APP_BIN       := $(DERIVED)/Build/Products/$(CONFIG)/CameramanApp.app/Contents/MacOS/CameramanApp
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
+# Sub-makes keep the order under `make -j`. Nothing is published: no tag, no GitHub release.
+release: ## Everything: check, build, verify, DMG, notarize, clean up, install in /Applications
+	@$(MAKE) check
+	@$(MAKE) build
+	@$(MAKE) verify
+	@$(MAKE) dmg
+	@$(MAKE) notarize
+	@$(MAKE) clean-build
+	@$(MAKE) install
+
+check: ## Check certificate, notary profile, tools and a clean tree
+	./scripts/release-check.sh
+
+build: ffmpeg ## Universal Release build signed with Developer ID
+	./scripts/build-release.sh
+
+build-arm: ffmpeg ## Native arm64 Release build with the development certificate (local use)
+	xcodebuild -project $(XCODE_PROJECT) -scheme CameramanApp -configuration Release -destination 'platform=macOS' -derivedDataPath $(DERIVED) clean build
+
+verify: ## Check that the build would pass notarization
+	./scripts/verify-release.sh
+
+dmg: ## Package the existing build into a signed DMG in dist/
+	./scripts/build-dmg.sh
+
+notarize: ## Send the newest DMG to Apple and staple the ticket
+	./scripts/notarize-dmg.sh
+
+install: ## Install the newest notarized DMG in /Applications
+	./scripts/install-app.sh
+
 ffmpeg: ## Build the bundled LGPL ffmpeg (Vendor/ffmpeg/ffmpeg) if it is missing
 	@test -x Vendor/ffmpeg/ffmpeg || ./scripts/build-ffmpeg.sh
 
-build: ffmpeg ## Universal Release build (arm64 + x86_64) for distribution
-	xcodebuild -project $(XCODE_PROJECT) -scheme $(SCHEME) -configuration $(CONFIG) -destination 'generic/platform=macOS' -derivedDataPath $(DERIVED) ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" clean build
+clean-build: ## Remove release build leftovers; keeps the DMGs
+	./scripts/clean-release.sh
 
-build-arm: ffmpeg ## Native arm64-only Release build (faster, dev only)
-	xcodebuild -project $(XCODE_PROJECT) -scheme $(SCHEME) -configuration $(CONFIG) -destination 'platform=macOS' -derivedDataPath $(DERIVED) clean build
-
-verify: ## Confirm the built binary is universal
-	@archs="$$(lipo -archs $(APP_BIN))"; \
-	if echo "$$archs" | grep -q arm64 && echo "$$archs" | grep -q x86_64; then \
-	  echo "✅ Universal binary: $$archs"; \
-	else \
-	  echo "❌ Not a universal binary: $$archs"; exit 1; \
-	fi
-
-dmg: ## Package the existing Release build into a .dmg
-	./scripts/build-dmg.sh
-
-release: build verify dmg ## Universal build + verify + DMG (full beta pipeline)
-
-clean: clean-build clean-dist ## Remove build and dist artifacts
-
-clean-build: ## Remove Xcode derived data
-	rm -rf $(DERIVED)
-
-clean-dist: ## Remove generated DMGs and staging
-	rm -rf dist
+clean: ## Remove every build output: release, Debug (build/) and DMGs
+	./scripts/clean-release.sh --all
 
 open-dist: ## Open the dist/ folder in Finder
 	open dist

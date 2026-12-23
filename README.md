@@ -12,9 +12,7 @@
 
 > **Landing page:** the marketing site lives in a separate repo —
 > [`dPeluChe/cameraman-landing`](https://github.com/dPeluChe/cameraman-landing)
-> (React 19 + Tailwind 4 + framer-motion, deployed to [cameraman.dev](https://cameraman.dev) via Vercel).
-> Features an animated editor mockup, bento feature grid with honest status badges
-> (shipped / being tuned / improving), MCP agent chat mock, and comparison table.
+> (Astro, static, English and Spanish, deployed to [cameraman.dev](https://cameraman.dev) via Vercel).
 > The static `docs/index.html` previously used for GitHub Pages is superseded
 > but kept for backwards compatibility.
 
@@ -22,7 +20,7 @@
 
 ## What it does
 
-Cameraman captures your screen, camera, and audio as **separate tracks**, gives you a non-destructive timeline editor on top, and exports to standard video formats. Everything happens locally — nothing leaves your machine.
+Cameraman captures your screen, camera, and audio as **separate tracks**, gives you a non-destructive timeline editor on top, and exports to standard video formats. Recording, editing and export happen on your Mac. The exceptions are optional: the AI assistant chat (your own Claude plan) and any assistant you connect over MCP. See [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md).
 
 ### Recording
 - Screen capture via ScreenCaptureKit
@@ -51,7 +49,7 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 - **Web 1080p (H.264)** — optimized for web sharing
 - **High 1080p (HEVC)** — smaller files, better quality
 - **4K (HEVC)** — 3840×2160, 60fps
-- **Portrait 1080p (H.264)** — vertical format
+- **Portrait 1080p, Portrait 4:5 and Square (H.264)** — vertical and social formats
 - **Animated GIF** — configurable fps, size, loop
 - Loudness target: as mixed, YouTube and web (−14 LUFS), podcast (−16) or broadcast (−23), peaks under −1 dBTP
 - Quality control (smaller file / standard / higher quality) with a live size estimate
@@ -68,7 +66,7 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 - Native macOS look with a unified design system; **Light / Dark / System** appearance (Settings → General → Interface)
 
 ### Automate (MCP server)
-- A built-in **MCP server** (`cameraman-mcp`, bundled and signed inside the app) exposes Cameraman to AI assistants (Claude Desktop/Code, Codex) over stdio JSON-RPC — **42 tools** to create/edit/record projects, add and edit clips/tracks/overlays/effects, set the canvas, transcribe, and **export** (with job polling). Register it from Settings → Developer. See [`MCPServer/README.md`](MCPServer/README.md).
+- A built-in **MCP server** (`cameraman-mcp`, bundled and signed inside the app) exposes Cameraman to AI assistants (Claude Desktop/Code, Codex): local HTTP from the running app, or stdio with the standalone binary — **42 tools** to create/edit/record projects, add and edit clips/tracks/overlays/effects, set the canvas, transcribe, and **export** (with job polling). Register it from Settings → Developer. See [`MCPServer/README.md`](MCPServer/README.md).
 
 ---
 
@@ -76,22 +74,15 @@ Cameraman captures your screen, camera, and audio as **separate tracks**, gives 
 
 Pre-built `.dmg` releases are published to [GitHub Releases](https://github.com/dPeluChe/cameraman/releases) (when available).
 
-The beta `.dmg` is **not signed with a Developer ID nor notarized** — testers will hit a Gatekeeper warning on first launch:
+Since 0.6.3 the `.dmg` is signed with a Developer ID and notarized by Apple: open it, drag the app to *Applications* and launch it. On first use macOS asks for screen recording, camera and microphone; after allowing screen recording you may have to reopen the app.
 
-- **macOS 14 and earlier:** right-click the app in `/Applications` → **Open** → confirm.
-- **macOS 15 (Sequoia) and later:** double-click → System Settings → **Privacy & Security** → **Open Anyway**.
-- **macOS 26 (Tahoe):** the dialogs above don't bypass quarantine on Tahoe; run once in Terminal:
-  ```bash
-  xattr -dr com.apple.quarantine /Applications/CameramanApp.app
-  ```
-
-After the first authorized open, the app launches normally.
+Share the `.dmg` itself, never inside a ZIP: Archive Utility adds a quarantine that stops the app from opening.
 
 ---
 
 ## Build from source
 
-Requirements: macOS 13+, Xcode 15+, Swift 5.9+.
+Requirements: macOS 13+ and Xcode 16+ (the code is Swift 5.9; WhisperKit's dependencies need the Swift 6 toolchain).
 
 ```bash
 git clone https://github.com/dPeluChe/cameraman.git
@@ -102,33 +93,24 @@ open CameramanApp/CameramanApp.xcodeproj
 
 For full setup, architecture and patterns see [`docs/DEV_ONBOARDING.md`](docs/DEV_ONBOARDING.md).
 
-### Beta packaging (`.dmg`)
+### Release (`.dmg`)
 
-One command produces a universal (arm64 + x86_64) `.dmg` ready to ship:
+One command builds, signs, notarizes, cleans up and installs:
 
 ```bash
 make release
 ```
 
-This runs **build → verify → dmg** in one pass:
-1. Compiles a universal Release build
-2. Validates that the binary contains both architectures (aborts otherwise)
-3. Packages `dist/Cameraman-beta-X.Y.Z.B.dmg` with the branded background and an *Applications* drop link
+It leaves `dist/Cameraman-beta-X.Y.Z.B.dmg` ready to share and the same app in `/Applications`. It does not publish anything. Steps, one-time setup and what to do when one fails: [`docs/RELEASE.md`](docs/RELEASE.md).
 
 | Command | When to use |
 |---------|-------------|
-| `make release` | Default — full beta pipeline (build + verify + dmg) |
-| `make build` | Universal Release build only (no DMG) |
-| `make build-arm` | Native arm64-only build for fast local iteration |
-| `make ffmpeg` | Build the bundled LGPL ffmpeg (`Vendor/ffmpeg/ffmpeg`) if missing; `build` runs it |
-| `make verify` | Confirm an existing build is universal |
-| `make dmg` | Re-package the existing build (e.g. after editing the DMG background) |
-| `make clean` | Remove `dist/` and `CameramanApp/build/` |
+| `make release` | The whole process |
+| `make build-arm` | Fast local Release build with your development certificate |
+| `make install` | Install the newest notarized DMG in `/Applications` |
+| `make clean-build` | Remove release leftovers, keep the DMGs |
+| `make clean` | Remove every build output, DMGs included |
 | `make help` | List all targets |
-
-Requirement: `brew install create-dmg`.
-
-To remove the Gatekeeper warning entirely the app would need an Apple Developer Program subscription, a Developer ID Application certificate, and notarization via `xcrun notarytool`.
 
 ---
 
@@ -150,12 +132,12 @@ cameraman/                         # this repo — the macOS app + engine
 ├── docs/                          # CHANGELOG, PRD, TECH_SPEC, DEV_ONBOARDING, TASK_*
 │   ├── index.html                 # Legacy static landing (superseded by cameraman-landing)
 │   └── branding/                  # App icon, wordmark, DMG background
-├── scripts/                       # build-dmg, build-ffmpeg, embed-mcp, bench
+├── scripts/                       # Release steps (behind `make release`), build-ffmpeg, embed-mcp, bench
 ├── Vendor/ffmpeg/                 # LGPL ffmpeg built by scripts/build-ffmpeg.sh
 └── Makefile
 
 cameraman-landing/                 # separate repo — cameraman.dev
-└── (React 19 + Tailwind 4 + framer-motion, deployed via Vercel)
+└── (Astro, static, deployed via Vercel)
 ```
 
 Key design choices:

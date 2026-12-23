@@ -4,17 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Project Studio** (codename: labs-cameraman) is a macOS local-first screen recording and video editing application. It captures screen, camera, and audio as separate tracks, enables non-destructive editing, and exports to common video formats.
+**Cameraman** (first codename: Project Studio) is a macOS local-first screen recording and video editing application. It captures screen, camera, and audio as separate tracks, enables non-destructive editing, and exports to common video formats.
 
 - **Platform:** macOS 13+ (Ventura required for ScreenCaptureKit system audio)
-- **Language:** Swift 5.9+
+- **Language:** Swift 5.9 (building needs Xcode 16+, for WhisperKit's Swift 6 dependencies)
 - **Architecture:** EngineKit (Swift Package) + SwiftUI App
 
 ## Entry Points
 
 - **Xcode app project:** `CameramanApp/CameramanApp.xcodeproj` (scheme: `CameramanApp`)
 - **EngineKit package:** `EngineKit/` (Swift Package)
-- **MCP server package:** `MCPServer/` (Swift Package, binary `cameraman-mcp`) — stdio JSON-RPC MCP server reusing EngineKit; see `MCPServer/README.md`
+- **MCP server package:** `MCPServer/` (Swift Package, binary `cameraman-mcp`) — MCP server reusing EngineKit: stdio standalone, loopback HTTP inside the app (`MCPHostService`); see `MCPServer/README.md`
 - **Landing page (separate repo):** [`dPeluChe/cameraman-landing`](https://github.com/dPeluChe/cameraman-landing) — Astro 7 (static, en/es), deployed to [cameraman.dev](https://cameraman.dev) via Vercel. The static `docs/index.html` in this repo is the legacy GitHub Pages landing (superseded but kept for backwards compatibility).
 
 ## Build & Test Commands
@@ -49,6 +49,12 @@ xcodebuild -project CameramanApp/CameramanApp.xcodeproj -scheme CameramanApp -co
   -destination 'platform=macOS' -derivedDataPath build/dd build
 ```
 
+Release: `make release` checks, builds with Developer ID, verifies, packages, notarizes, cleans up and installs in
+`/Applications`. It uploads to Apple and replaces the installed app, so run it only when asked. It never publishes.
+See `docs/RELEASE.md`.
+
+Commits in this repo are authored with `antonio@dpeluche.dev` (set in the repo's git config).
+
 Remove a worktree with `git worktree remove`, so its `build/` and `.build/` go with it.
 
 ## Recording Output
@@ -57,7 +63,7 @@ Recordings are saved under Application Support (`AppDirectories.recordings`):
 
 `~/Library/Application Support/Cameraman/Recordings/recording_<ISO8601>/` (Debug builds: `Cameraman-Debug`)
 
-The app is not sandboxed since 0.8 (it runs the user's agent CLIs). On first launch it moves data from the old
+The app is not sandboxed since the 0.8 line, 0.7.1 test builds included (it runs the user's agent CLIs). On first launch it moves data from the old
 container `~/Library/Containers/<bundle id>/Data` (`ContainerMigration`).
 
 The recording produces separate track files:
@@ -233,10 +239,12 @@ Root-level (open-source basics):
 Inside `docs/`:
 
 - `docs/DEV_ONBOARDING.md` - **Start here** — architecture, setup, key patterns
+- `docs/RELEASE.md` - Release process: `make release`, setup, failures
+- `docs/PRIVACY_POLICY.md` - What stays on the Mac and what the optional assistant sends
 - `docs/UI_THEMING.md` - Color/theming rules: `AppColor` semantic palette, adapt-vs-fixed decision rule (app follows system appearance, no lock)
 - `docs/PRD.md` - Product requirements, user flows, MVP scope
 - `docs/TECH_SPEC.md` - API contracts, data schemas, sync strategy
 - `docs/TASK_TODO.md` - Pending features and improvements
 - `docs/TASK_COMPLETED/` - Completed work by session (YYMM.md format)
-- `docs/CHANGELOG.md` - Version changelog (current: **v0.7.0**, Unreleased → 0.8.0)
+- `docs/CHANGELOG.md` - Version changelog (the current version is in `README.md`)
 - `docs/ARCHIVED/` - Historical docs (recovery summaries, validation reports)
