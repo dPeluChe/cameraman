@@ -7,8 +7,16 @@ public enum RecordingFolders {
         let fm = FileManager.default
         let folders = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         for folder in folders where folder.lastPathComponent.hasPrefix("recording_") && isEmptyFolder(folder) {
-            try? fm.removeItem(at: folder)
+            remove(folder)
         }
+    }
+
+    /// `rmdir` refuses a folder that got a file after the check, so nothing recorded can be lost.
+    private static func remove(_ folder: URL) {
+        let fm = FileManager.default
+        try? fm.removeItem(at: folder.appendingPathComponent(".DS_Store"))
+        for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] { remove(item) }
+        rmdir(folder.path)
     }
 
     private static func isEmptyFolder(_ url: URL) -> Bool {

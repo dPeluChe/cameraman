@@ -24,7 +24,7 @@ internal class MicAudioRecorder {
     private let deviceUID: String?
     private let signal = MicSignalMonitor()
 
-    var isSilent: Bool { isRecording && !isPaused && signal.isSilent() }
+    var isSilent: Bool { signal.isSilent() }
 
     /// Serial queue used to perform disk I/O off of the real-time audio tap
     /// thread. `installTap`'s callback runs on a high-priority audio thread
@@ -142,11 +142,13 @@ internal class MicAudioRecorder {
         audioEngine?.stop()
         audioEngine?.inputNode.removeTap(onBus: 0)
         isRecording = false
+        signal.suspend()
         audioEngine = nil
 
         // Drain any in-flight writes queued from the tap callback before we
         // return — otherwise the caller may try to read a truncated file.
-        writeQueue.sync { }
+        // Releasing the file is what finishes the m4a: it must happen before the caller moves it.
+        writeQueue.sync { audioFile = nil }
 
         return outputURL
     }
@@ -156,6 +158,7 @@ internal class MicAudioRecorder {
             throw Recorder.RecorderError.recordingNotStarted
         }
         isPaused = true
+        signal.suspend()
     }
 
     func resumeRecording() async throws {

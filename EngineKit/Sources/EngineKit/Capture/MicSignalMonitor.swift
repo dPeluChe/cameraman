@@ -6,6 +6,7 @@ final class MicSignalMonitor: Sendable {
     private struct State {
         var lastSound: Date
         var heardSound = false
+        var isActive = true
     }
 
     /// About −100 dBFS.
@@ -20,9 +21,17 @@ final class MicSignalMonitor: Sendable {
         state = OSAllocatedUnfairLock(initialState: State(lastSound: date))
     }
 
-    /// Restarts the wait, for a resume after a pause.
+    /// Starts the wait over, when recording begins or resumes.
     func restart(at date: Date = Date()) {
-        state.withLock { $0.lastSound = date }
+        state.withLock {
+            $0.lastSound = date
+            $0.isActive = true
+        }
+    }
+
+    /// Paused or finished: silence is expected.
+    func suspend() {
+        state.withLock { $0.isActive = false }
     }
 
     func observe(_ buffer: AVAudioPCMBuffer, at date: Date = Date()) {
@@ -35,7 +44,7 @@ final class MicSignalMonitor: Sendable {
 
     func isSilent(at date: Date = Date()) -> Bool {
         state.withLock {
-            date.timeIntervalSince($0.lastSound) > ($0.heardSound ? Self.limitAfterSound : Self.limitBeforeFirstSound)
+            $0.isActive && date.timeIntervalSince($0.lastSound) > ($0.heardSound ? Self.limitAfterSound : Self.limitBeforeFirstSound)
         }
     }
 

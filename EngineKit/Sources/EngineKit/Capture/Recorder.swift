@@ -24,7 +24,6 @@ public actor Recorder {
     private let permissionManager: PermissionManager
     
     /// Telemetry recorder instance
-    private var telemetryRecorder: TelemetryRecorder?
 
     // MARK: - Initialization
 

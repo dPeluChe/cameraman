@@ -41,9 +41,11 @@ final class RecordingSafetyTests: XCTestCase {
         XCTAssertFalse(monitor.isSilent(at: start.addingTimeInterval(34)))
     }
 
-    func testResumeRestartsTheWait() {
+    func testPauseNeverWarnsAndResumeRestartsTheWait() {
         let start = Date()
         let monitor = MicSignalMonitor(startedAt: start)
+        monitor.suspend()
+        XCTAssertFalse(monitor.isSilent(at: start.addingTimeInterval(59)))
         monitor.restart(at: start.addingTimeInterval(60))
         XCTAssertFalse(monitor.isSilent(at: start.addingTimeInterval(62)))
     }

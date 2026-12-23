@@ -282,7 +282,7 @@ struct RecordingControlView: View {
             .sectionCard()
 
             if let warning = viewModel.micWarning {
-                Label("\(warning). Stop and choose another microphone.", systemImage: "mic.slash.fill")
+                Label("\(warning). Check the input, or stop and choose another.", systemImage: "mic.slash.fill")
                     .font(.callout)
                     .foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)

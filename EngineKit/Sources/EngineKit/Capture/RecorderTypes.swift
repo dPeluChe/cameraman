@@ -81,7 +81,11 @@ extension Recorder {
         }
 
         internal func stopTelemetry() async {
-            _ = try? await telemetryRecorder?.stopRecording()
+            do {
+                _ = try await telemetryRecorder?.stopRecording()
+            } catch {
+                LogWarning(.capture, "Cursor telemetry did not close cleanly: \(error.localizedDescription)")
+            }
             telemetryRecorder = nil
         }
 
