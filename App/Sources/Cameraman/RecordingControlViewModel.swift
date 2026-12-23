@@ -45,10 +45,14 @@ class RecordingControlViewModel: ObservableObject {
     @Published var lastRecordingURL: URL?
     @Published var recordingQuality: RecordingQuality = .native
     /// Self-timer before recording starts; 0 = off. Remembered between launches.
-    @Published var countdownSeconds: Int = UserDefaults.standard.integer(forKey: "recording.countdownSeconds") {
+    @Published var countdownSeconds: Int = UserDefaults.standard.object(forKey: "recording.countdownSeconds") as? Int ?? 3 {
         didSet { UserDefaults.standard.set(countdownSeconds, forKey: "recording.countdownSeconds") }
     }
-    private var isCountingDown = false
+    /// From the click on Start until capture runs or is cancelled, countdown included.
+    @Published private(set) var isStarting = false
+    /// Set while the microphone sends nothing, so nobody records minutes of silence without knowing.
+    @Published private(set) var micWarning: String?
+    private var micName = ""
     /// Selected capture area in display points (top-left origin). nil = full display.
     @Published var selectedArea: CGRect?
 
@@ -136,7 +140,7 @@ class RecordingControlViewModel: ObservableObject {
 
     func startRecording() async {
         log("startRecording() called")
-        guard !isRecording, !isCountingDown else {
+        guard !isRecording, !isStarting else {
             log("Already recording, ignoring start request")
             return
         }
@@ -145,6 +149,12 @@ class RecordingControlViewModel: ObservableObject {
             log("No configuration selected")
             statusText = "Please select a source first"
             return
+        }
+
+        isStarting = true
+        defer {
+            isStarting = false
+            if !isRecording { RecordingFolders.removeEmpty() }
         }
 
         log("Configuration selected: \(config)")
@@ -219,12 +229,10 @@ class RecordingControlViewModel: ObservableObject {
 
             // After permissions and setup, so system prompts never land during the countdown.
             if countdownSeconds > 0 {
-                isCountingDown = true
                 statusText = "Starting in \(countdownSeconds)…"
                 let go = await CountdownWindow().run(seconds: countdownSeconds, on: recordedScreen) { [weak self] remaining in
                     self?.statusText = "Starting in \(remaining)…"
                 }
-                isCountingDown = false
                 guard go else { statusText = "Cancelled"; return }
                 // Let the countdown window leave the screen before capture begins.
                 try? await Task.sleep(for: .milliseconds(250))
@@ -272,6 +280,9 @@ class RecordingControlViewModel: ObservableObject {
                     syncOffsetMs: 0
                 )
             }
+
+            micName = microphones.first { $0.id == activeMicrophoneID }?.name
+                ?? AVCaptureDevice.default(for: .audio)?.localizedName ?? "the microphone"
 
             // Create recording configuration
             let config = Recorder.RecordingConfiguration(
@@ -401,7 +412,9 @@ class RecordingControlViewModel: ObservableObject {
         isRecording = false
         isPaused = false
         elapsedTime = "00:00"
+        micWarning = nil
         recordingSession = nil
+        RecordingFolders.removeEmpty()
 
         endAnnotations()
 
@@ -512,6 +525,13 @@ class RecordingControlViewModel: ObservableObject {
             let minutes = Int(elapsed) / 60
             let seconds = Int(elapsed) % 60
             elapsedTime = String(format: "%02d:%02d", minutes, seconds)
+        }
+
+        let warning = session.isMicSilent ? "No sound from \(micName)" : nil
+        if warning != micWarning {
+            micWarning = warning
+            recordingIndicator?.setWarning(warning)
+            if let warning { LogWarning(.capture, warning) }
         }
     }
 

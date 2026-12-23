@@ -299,7 +299,7 @@ final class MCPTools {
     private func deleteProject(_ args: [String: Any]) async throws -> String {
         let projectId = try args.uuid("projectId")
         try await ProjectLibrary.shared.deleteProject(projectId: projectId)
-        return "Deleted project \(projectId)"
+        return "Moved project \(projectId) to the Trash"
     }
 
     /// Validate an external media file exists, copy it into the project's

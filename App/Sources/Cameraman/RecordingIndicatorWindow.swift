@@ -13,6 +13,7 @@ class RecordingIndicatorWindow: NSObject {
     private var window: NSWindow?
     private var blinkTimer: Timer?
     private var isVisible = true
+    private var warningLabel: NSTextField?
 
     /// CGWindowID, so the capture filter can leave the indicator out of the recording.
     var windowNumbers: [UInt32] { window.map { [UInt32($0.windowNumber)] } ?? [] }
@@ -70,7 +71,27 @@ class RecordingIndicatorWindow: NSObject {
         label.alignment = .center
         containerView.addSubview(label)
 
-        window.contentView = containerView
+        // The warning's room is part of the window from the start: the capture filter excludes this window by its ID.
+        let warningHeight: CGFloat = 30, warningWidth: CGFloat = 360
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: warningWidth, height: windowHeight + warningHeight))
+        containerView.setFrameOrigin(NSPoint(x: warningWidth - windowWidth, y: warningHeight))
+        content.addSubview(containerView)
+
+        let warning = NSTextField(labelWithString: "")
+        warning.frame = NSRect(x: 0, y: 0, width: warningWidth, height: 24)
+        warning.alignment = .center
+        warning.lineBreakMode = .byTruncatingMiddle
+        warning.font = .systemFont(ofSize: 14, weight: .semibold)
+        warning.textColor = .black
+        warning.drawsBackground = true
+        warning.backgroundColor = .systemOrange
+        warning.isHidden = true
+        content.addSubview(warning)
+        warningLabel = warning
+
+        window.setFrame(NSRect(x: windowFrame.maxX - warningWidth, y: windowFrame.minY - warningHeight,
+                               width: content.frame.width, height: content.frame.height), display: false)
+        window.contentView = content
         window.orderFrontRegardless()
 
         self.window = window
@@ -83,6 +104,11 @@ class RecordingIndicatorWindow: NSObject {
     @objc private func handleBlinkTimer(_ timer: Timer) {
         isVisible.toggle()
         window?.alphaValue = isVisible ? 1.0 : 0.5
+    }
+
+    func setWarning(_ text: String?) {
+        warningLabel?.stringValue = text.map { "⚠︎ \($0)" } ?? ""
+        warningLabel?.isHidden = text == nil
     }
 
     func hide() {

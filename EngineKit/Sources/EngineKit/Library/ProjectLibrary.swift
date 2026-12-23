@@ -304,10 +304,10 @@ public actor ProjectLibrary {
         try await store.importBundle(from: bundleURL)
     }
 
-    /// Delete a project
+    /// Delete a project: it goes to the Trash
     /// - Parameter projectId: Project ID to delete
     public func deleteProject(projectId: ProjectId) async throws {
-        try await store.deleteProject(projectId: projectId)
+        try await store.trashProject(projectId: projectId)
     }
 
     /// Copy an external file into a project's `assets/` folder, returning the

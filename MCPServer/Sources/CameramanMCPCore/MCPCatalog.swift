@@ -58,7 +58,7 @@ extension MCPTools {
                  required: ["projectId"]),
 
             tool("delete_project",
-                 "Permanently delete a project and all its files. Irreversible.",
+                 "Delete a project and all its files. They go to the Mac's Trash, where the person can put them back.",
                  properties: ["projectId": str("Project UUID")],
                  required: ["projectId"]),
 

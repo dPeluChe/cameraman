@@ -154,6 +154,7 @@ public actor Recorder {
                 let recorder = TelemetryRecorder()
                 let telemetrySession = try await recorder.startRecording(config: telemetryConfig)
                 session.telemetrySession = telemetrySession
+                session.telemetryRecorder = recorder
                 logger.info("Telemetry recording started")
             } catch {
                 logger.warning("Failed to start telemetry recording: \(error.localizedDescription)")
@@ -213,7 +214,7 @@ public actor Recorder {
             }
         }
 
-        // Stop telemetry
+        await session.stopTelemetry()
         if let telemetrySession = session.telemetrySession {
             telemetryPath = telemetrySession.config.outputDirectory.appendingPathComponent("cursor.jsonl")
             logger.info("Telemetry recording stopped: \(telemetrySession.eventCount) events")

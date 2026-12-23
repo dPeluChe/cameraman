@@ -139,6 +139,18 @@ public actor ProjectStore {
         try fileManager.removeItem(at: projectDirectory)
     }
 
+    /// Moves a project to the Trash, where Finder's Put Back restores it. Returns its place there.
+    @discardableResult
+    public func trashProject(projectId: ProjectId) async throws -> URL? {
+        let projectDirectory = baseDirectory.appendingPathComponent(projectId.uuidString, isDirectory: true)
+        guard fileManager.fileExists(atPath: projectDirectory.path) else {
+            throw EngineKitError.projectNotFound(projectId)
+        }
+        var trashed: NSURL?
+        try fileManager.trashItem(at: projectDirectory, resultingItemURL: &trashed)
+        return trashed as URL?
+    }
+
     /// Duplicate a project (deep copy of all files)
     /// - Parameter projectId: Source project ID
     /// - Returns: New project ID of the duplicate

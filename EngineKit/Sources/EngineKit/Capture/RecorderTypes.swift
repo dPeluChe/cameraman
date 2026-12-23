@@ -56,6 +56,10 @@ extension Recorder {
         private var cameraConfig: CameraEngine.CameraConfiguration?
         internal var micAudioSession: MicAudioRecorder?
         internal var telemetrySession: TelemetryRecorder.RecordingSession?
+        internal var telemetryRecorder: TelemetryRecorder?
+
+        /// The microphone is on but no signal reaches it: wrong or muted input.
+        public var isMicSilent: Bool { micAudioSession?.isSilent ?? false }
         /// Screen-capture geometry resolved at recording start (nil for window/app captures).
         internal var captureGeometry: CaptureGeometry?
 
@@ -74,6 +78,11 @@ extension Recorder {
 
         internal func setMicAudioSession(_ session: MicAudioRecorder) {
             self.micAudioSession = session
+        }
+
+        internal func stopTelemetry() async {
+            _ = try? await telemetryRecorder?.stopRecording()
+            telemetryRecorder = nil
         }
 
         internal func markStarted(at time: Date) {
