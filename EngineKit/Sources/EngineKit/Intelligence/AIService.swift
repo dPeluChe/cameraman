@@ -82,7 +82,7 @@ public actor AIService {
         let task = Task {
             await performSilenceDetection(
                 jobId: jobId,
-                projectId: projectId,
+                project: project,
                 audioPath: audioPath,
                 options: options
             )
@@ -102,8 +102,7 @@ public actor AIService {
         projectId: ProjectId,
         options: ChapterSuggestionOptions = .default
     ) async throws -> JobId {
-        // Load project to validate it exists
-        _ = try await projectStore.loadProject(projectId: projectId)
+        let project = try await projectStore.loadProject(projectId: projectId)
 
         // Validate transcript exists
         let transcriptPath = getTranscriptPath(for: projectId)
@@ -116,7 +115,7 @@ public actor AIService {
         let task = Task {
             await performChapterSuggestion(
                 jobId: jobId,
-                projectId: projectId,
+                project: project,
                 transcriptPath: transcriptPath,
                 options: options
             )

@@ -72,6 +72,8 @@ extension Project.Overlay {
         // The text overlay's base box is 0.35 of the canvas width (OverlayBaseSize);
         // scale it up/down to reach the requested subtitle width.
         let scale = max(0.1, style.width / 0.35)
+        // See-through text is only ever an accident of the color panel.
+        let textColor = String(style.textColor.prefix(7))
         return Project.Overlay(
             id: id,
             type: .text,
@@ -87,12 +89,12 @@ extension Project.Overlay {
                 rotation: 0
             ),
             style: Project.Overlay.Style(
-                stroke: style.textColor,
+                stroke: textColor,
                 strokeWidth: 0,
                 shadow: style.shadow,
                 font: nil,
                 size: style.fontSize,
-                color: style.textColor,
+                color: textColor,
                 bg: style.backgroundColor,
                 text: text
             ),
@@ -164,19 +166,13 @@ extension Project.SubtitleStyle {
 }
 
 public extension Project {
-    /// Build editable subtitle overlays on the timeline from transcript segments,
-    /// using the project's `subtitleStyle` (long segments are split to fit).
-    /// Replaces any existing subtitles. Shared by the app's "Add to Timeline"
-    /// and the MCP `add_subtitles` tool. Returns the number of cues created.
+    /// Replaces the subtitles with cues for what is said in the edited video, using `subtitleStyle`.
+    /// `transcript` is as recorded; cuts, trims and speed are applied here. Returns the number of cues.
     @discardableResult
-    mutating func setSubtitles(fromSegments segments: [(text: String, start: TimeInterval, end: TimeInterval)]) -> Int {
-        var overlays: [Overlay] = []
-        for seg in segments {
-            for piece in SubtitleStyle.cues(forSegmentText: seg.text, start: seg.start, end: seg.end) {
-                overlays.append(Overlay.subtitle(text: piece.text, start: piece.start, end: piece.end, style: subtitleStyle))
-            }
+    mutating func setSubtitles(from transcript: TranscriptionEngine.Transcript) -> Int {
+        subtitles = transcript.onTimeline(of: self).segments.flatMap { $0.cues() }.map {
+            Overlay.subtitle(text: $0.text, start: $0.start, end: $0.end, style: subtitleStyle)
         }
-        subtitles = overlays
-        return overlays.count
+        return subtitles.count
     }
 }

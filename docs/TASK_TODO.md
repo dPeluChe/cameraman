@@ -163,6 +163,9 @@ Source: `docs/RESEARCH/EDITROOM_REVIEW_2026-12.md`.
 - [ ] REC indicator: screen from the capture source for window/app modes (today only display sources pick the recorded screen); apply `excludedWindowIDs` in one filter helper.
 - [ ] A selected overlay still shows at zero opacity at its exact start while paused; an edit-mode rule (show fade-in at full opacity while selected) would also cover selecting existing overlays.
 - [ ] Subtitle editor still uses the raw system `ColorPicker`.
+- [ ] **Changing a clip's speed in the inspector does not move what comes after** (S) — `ProjectEditor.updateSegmentSpeed` sets the speed only: later clips, subtitles and music keep their times. Until then, *Sync with the edit* fixes the subtitles.
+- [ ] **The app's own test target does not compile** (M) — `App/Tests/CameramanTests` is not in CI and drifted from the models (`ExportViewTests`, `TranscriptionViewTests` and others). Fix it or delete it.
+- [ ] **Legacy `burnCaptions`** (S) — still reads `captions.srt` at recording times. Only reachable over MCP; timeline subtitles replaced it, so remove it.
 
 ## Camera accessories follow-ups `added: 2026-10-10`
 

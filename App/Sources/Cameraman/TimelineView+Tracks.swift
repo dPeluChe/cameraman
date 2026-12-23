@@ -118,9 +118,9 @@ extension TimelineView {
                         }
                     }
                 } else if track.kind == .subtitle {
-                    let hidden = mutedTracks.contains(.subtitle)
+                    let hidden = editor.project.subtitlesHidden
                     Button {
-                        if hidden { mutedTracks.remove(.subtitle) } else { mutedTracks.insert(.subtitle) }
+                        Task { await editor.setSubtitlesHidden(!hidden) }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: hidden ? "eye.slash" : "eye")
@@ -134,7 +134,7 @@ extension TimelineView {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(hidden ? "Show subtitles in the preview" : "Hide subtitles in the preview")
+                    .help(hidden ? "Show subtitles" : "Hide subtitles")
                     .padding(.leading, 6)
                     .frame(height: trackHeight)
                 } else {

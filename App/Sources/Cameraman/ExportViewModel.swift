@@ -195,7 +195,7 @@ final class ExportViewModel: ObservableObject {
         self.project = project
         self.projectDirectory = projectDirectory
         self.mutedTracks = mutedTracks
-        self.includeSubtitles = !mutedTracks.contains(.subtitle)
+        self.includeSubtitles = !project.subtitlesHidden
         self.stagedZoomPlan = zoomPlan
         self.stagedCursorPlan = cursorPlan
         let defaultFilename = project.name.isEmpty ? "Untitled" : project.name

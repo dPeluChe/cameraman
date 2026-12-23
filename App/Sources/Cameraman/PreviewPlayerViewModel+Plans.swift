@@ -114,13 +114,12 @@ extension PreviewPlayerViewModel {
 
         let screenMuted = mutedTracks.contains(.screen)
         let cameraMuted = mutedTracks.contains(.camera)
-        let subtitlesHidden = mutedTracks.contains(.subtitle)
 
         Task {
             if audioChanged {
                 await engine.applyAudioMix(audioMuteState)
             }
-            await engine.applyVideoMutes(screenMuted: screenMuted, cameraMuted: cameraMuted, subtitlesHidden: subtitlesHidden)
+            await engine.applyVideoMutes(screenMuted: screenMuted, cameraMuted: cameraMuted)
         }
     }
 

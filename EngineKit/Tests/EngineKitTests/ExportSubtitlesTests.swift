@@ -17,10 +17,9 @@ final class ExportSubtitlesTests: XCTestCase {
         project.subtitles = [cue]
         project.overlays = [cue]
 
-        XCTAssertEqual(project.prepared(for: ExportOptions()).subtitles.count, 1)
+        XCTAssertEqual(project.prepared(for: ExportOptions()).overlayConfigs.count, 2)
         let without = project.prepared(for: ExportOptions(includeSubtitles: false))
-        XCTAssertTrue(without.subtitles.isEmpty)
-        XCTAssertEqual(without.overlays.count, 1, "Other overlays still burn")
-        XCTAssertEqual(without.overlayConfigs.count, 1, "The compositor's static-clip path sees no subtitles either")
+        XCTAssertEqual(without.overlayConfigs.count, 1, "Only the other overlay still burns")
+        XCTAssertEqual(without.overlays.count, 1)
     }
 }

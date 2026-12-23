@@ -212,7 +212,7 @@ struct ExportView: View {
         HStack {
             // A GIF has no target bitrate to estimate from.
             if !viewModel.isGIFPreset {
-                Text("Estimated size: \(viewModel.estimatedFileSize)")
+                Text("Up to \(viewModel.estimatedFileSize)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()

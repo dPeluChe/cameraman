@@ -11,10 +11,11 @@ extension AIService {
     /// Perform silence detection
     func performSilenceDetection(
         jobId: JobId,
-        projectId: ProjectId,
+        project: Project,
         audioPath: String,
         options: SilenceDetectionOptions
     ) async {
+        let projectId = project.projectId
         do {
             await jobQueue.updateJobProgress(jobId: jobId, progress: 0.1)
 
@@ -27,6 +28,10 @@ extension AIService {
                 threshold: options.silenceThreshold,
                 minDuration: options.minSilenceDuration
             )
+            // Heard on the recording, cut on the timeline.
+            .flatMap { project.timelineSpans(ofRecorded: $0.startTime...$0.endTime) }
+            .map { SilentRegion(startTime: $0.lowerBound, endTime: $0.upperBound, duration: $0.upperBound - $0.lowerBound) }
+            .filter { $0.duration >= options.minSilenceDuration }
 
             await jobQueue.updateJobProgress(jobId: jobId, progress: 0.8)
 
@@ -74,16 +79,20 @@ extension AIService {
     /// Perform chapter suggestion
     func performChapterSuggestion(
         jobId: JobId,
-        projectId: ProjectId,
+        project: Project,
         transcriptPath: URL,
         options: ChapterSuggestionOptions
     ) async {
+        let projectId = project.projectId
         do {
             await jobQueue.updateJobProgress(jobId: jobId, progress: 0.1)
 
-            // Load transcript
             let transcriptData = try Data(contentsOf: transcriptPath)
-            let transcript = try JSONDecoder().decode(Transcript.self, from: transcriptData)
+            let transcript = Transcript(
+                segments: try JSONDecoder().decode(TranscriptionEngine.Transcript.self, from: transcriptData)
+                    .onTimeline(of: project).segments
+                    .map { .init(startTime: $0.start, endTime: $0.end, text: $0.text) }
+            )
 
             await jobQueue.updateJobProgress(jobId: jobId, progress: 0.3)
 

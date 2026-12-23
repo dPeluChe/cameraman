@@ -306,7 +306,7 @@ extension MCPTools {
                  required: ["projectId"]),
 
             tool("get_captions",
-                 "Read the raw text produced by transcribe_project (srt, vtt, or json = full transcript with segments). Read-only; does not touch the timeline.",
+                 "Read what the edited video says (srt, vtt, or json = segments and words), from the transcribe_project transcript. Times are timeline times: cuts, trims and speed are already applied, and what was cut is left out. Read-only.",
                  properties: [
                     "projectId": str("Project UUID"),
                     "format": strEnum("Caption format (default srt)", ["srt", "vtt", "json"])
@@ -314,7 +314,7 @@ extension MCPTools {
                  required: ["projectId"]),
 
             tool("add_subtitles",
-                 "Generate editable subtitle cues on the timeline from the project's transcript (run transcribe_project first). Replaces existing subtitles; they render over the video and burn into exports unless export_project gets includeSubtitles false.",
+                 "Generate editable subtitle cues on the timeline from the project's transcript (run transcribe_project first), placed on the current edit. Call it again after changing a clip's speed or moving clips. Replaces existing subtitles; they render over the video and burn into exports unless export_project gets includeSubtitles false.",
                  properties: ["projectId": str("Project UUID")],
                  required: ["projectId"]),
 

@@ -12,24 +12,14 @@ import Foundation
 import EngineKit
 
 extension ProjectEditor {
-    /// A single transcript line used to seed subtitles.
-    struct TranscriptCue {
-        let text: String
-        let start: TimeInterval
-        let end: TimeInterval
-    }
-
-    /// Replace all subtitles with cues generated from the given transcript lines,
-    /// using the current `project.subtitleStyle`. Long lines are split into
-    /// shorter, time-apportioned cues so each rendered line fits on screen.
+    /// Replace all subtitles with cues for what the edited video says.
     /// - Returns: number of subtitle cues created.
     @discardableResult
-    func generateSubtitles(from cues: [TranscriptCue]) async -> Int {
+    func generateSubtitles(from transcript: TranscriptionEngine.Transcript) async -> Int {
         let previousProject = project
         var updatedProject = project
-        let count = updatedProject.setSubtitles(
-            fromSegments: cues.map { (text: $0.text, start: $0.start, end: $0.end) }
-        )
+        let count = updatedProject.setSubtitles(from: transcript)
+        updatedProject.subtitlesHidden = false
         updatedProject.updatedAt = Date()
 
         await setEditorProject(updatedProject)
@@ -37,6 +27,12 @@ extension ProjectEditor {
         project = updatedProject
         scheduleAutosave()
         return count
+    }
+
+    /// Show or hide them without deleting anything.
+    func setSubtitlesHidden(_ hidden: Bool) async {
+        guard project.subtitlesHidden != hidden else { return }
+        await mutate { $0.subtitlesHidden = hidden }
     }
 
     /// Add a single empty subtitle cue at the given time window.
@@ -123,10 +119,15 @@ extension ProjectEditor {
     // MARK: - Helper
 
     @discardableResult
-    private func mutateSubtitles(_ mutate: (inout [Project.Overlay]) -> Void) async -> Bool {
+    private func mutateSubtitles(_ change: (inout [Project.Overlay]) -> Void) async -> Bool {
+        await mutate { change(&$0.subtitles) }
+    }
+
+    @discardableResult
+    private func mutate(_ change: (inout Project) -> Void) async -> Bool {
         let previousProject = project
         var updatedProject = project
-        mutate(&updatedProject.subtitles)
+        change(&updatedProject)
         updatedProject.updatedAt = Date()
 
         await setEditorProject(updatedProject)

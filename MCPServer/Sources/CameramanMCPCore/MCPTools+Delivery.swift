@@ -34,7 +34,8 @@ extension MCPTools {
             throw MCPToolError("Unknown preset '\(presetId)'. Valid presets: \(Self.presetIds.joined(separator: ", "))")
         }
         let burnCaptions = args.optBool("burnCaptions") ?? false
-        let includeSubtitles = args.optBool("includeSubtitles") ?? true
+        let project = try await ProjectLibrary.shared.getProject(projectId: projectId)
+        let includeSubtitles = args.optBool("includeSubtitles") ?? !project.subtitlesHidden
         let filename = args.optStr("filename")
         var loudness: LoudnessTarget?
         if let name = args.optStr("loudness") {
@@ -165,19 +166,22 @@ extension MCPTools {
     func getCaptions(_ args: [String: Any]) async throws -> String {
         let projectId = try args.uuid("projectId")
         let format = (args.optStr("format") ?? "srt").lowercased()
-        let relativePath: String
-        switch format {
-        case "srt": relativePath = "transcript/captions.srt"
-        case "vtt": relativePath = "transcript/captions.vtt"
-        case "json", "transcript": relativePath = TranscriptionEngine.Transcript.relativePath
-        default: throw MCPToolError("Unknown format '\(format)'. Use srt, vtt or json.")
+        guard ["srt", "vtt", "json", "transcript"].contains(format) else {
+            throw MCPToolError("Unknown format '\(format)'. Use srt, vtt or json.")
         }
         let dir = try await ProjectLibrary.shared.getProjectDirectory(projectId: projectId)
-        let url = dir.appendingPathComponent(relativePath)
-        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
-            throw MCPToolError("No captions at \(relativePath). Run transcribe_project and wait for the job to finish first.")
+        guard let recorded = try? TranscriptionEngine.Transcript.load(fromProject: dir) else {
+            throw MCPToolError("No transcript found. Run transcribe_project and wait for the job to finish first.")
         }
-        return text
+        let transcript = recorded.onTimeline(of: try await ProjectLibrary.shared.getProject(projectId: projectId))
+        switch format {
+        case "srt": return transcript.srt
+        case "vtt": return transcript.vtt
+        default:
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            return String(decoding: try encoder.encode(transcript), as: UTF8.self)
+        }
     }
 
     /// Generate editable subtitle cues on the timeline from the project's
@@ -190,9 +194,8 @@ extension MCPTools {
             throw MCPToolError("No transcript found. Run transcribe_project and wait for the job to finish first.")
         }
         var project = try await loadForEdit(args)
-        let count = project.setSubtitles(
-            fromSegments: transcript.segments.map { (text: $0.text, start: $0.start, end: $0.end) }
-        )
+        let count = project.setSubtitles(from: transcript)
+        project.subtitlesHidden = false
         try await persist(project)
         return try summary("Added \(count) subtitle cues to the timeline from the transcript.", project)
     }

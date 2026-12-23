@@ -326,11 +326,10 @@ public struct GIFExportOptions: Equatable, Sendable {
 }
 
 extension Project {
-    /// The project as an export draws it. Every drawing path reads `subtitles`, so clearing them here covers all of them.
+    /// The project as an export draws it: the option decides over what the editor shows.
     func prepared(for options: ExportOptions) -> Project {
-        guard !options.includeSubtitles else { return self }
         var project = self
-        project.subtitles = []
+        project.subtitlesHidden = !options.includeSubtitles
         return project
     }
 }

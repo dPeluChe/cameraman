@@ -14,7 +14,7 @@ extension EditorModel {
 
     /// Trim the beginning of a segment (adjust sourceIn)
     public func trimIn(segmentId: String, newSourceIn: TimeInterval) async -> EditorResult {
-        return await trimSegment(segmentId: segmentId) { ref in
+        return await trimSegment(segmentId: segmentId, atStart: true) { ref in
             guard newSourceIn >= 0 && newSourceIn < ref.sourceOut else {
                 return .failure(.invalidTrimTime(sourceIn: newSourceIn, sourceOut: ref.sourceOut, reason: "newSourceIn must be >= 0 and < sourceOut"))
             }
@@ -37,6 +37,7 @@ extension EditorModel {
     /// Shared trim logic: validates primary track, finds clip, applies mutation, adjusts timeline.
     private func trimSegment(
         segmentId: String,
+        atStart: Bool = false,
         mutation: (inout Project.RecordingClipRef) -> EditorResult?
     ) async -> EditorResult {
         guard let trackIndex = primaryTrackIndex else {
@@ -63,9 +64,11 @@ extension EditorModel {
         let newDuration = (ref.sourceOut - ref.sourceIn) / clip.speed
 
         updateClipInProject(trackIndex: trackIndex, clipIndex: clipIndex, clip: clip)
-        // Trim is a ripple: shrinking removes the tail's span on every track, growing opens it.
+        // Trim is a ripple: shrinking removes the span of the trimmed end on every track, growing opens it.
         let clipIn = clip.timelineIn
-        if newDuration < oldDuration {
+        if atStart {
+            rippleStart(of: clip, in: trackIndex, from: oldDuration, to: newDuration)
+        } else if newDuration < oldDuration {
             _ = await deleteRange(from: clipIn + newDuration, to: clipIn + oldDuration)
         } else if newDuration > oldDuration {
             insertGap(at: clipIn + oldDuration, width: newDuration - oldDuration)
@@ -73,6 +76,25 @@ extension EditorModel {
         recalculateTimelineDuration()
 
         return .success(projectRef)
+    }
+
+    /// The clip keeps its place and its new start plays there, so everything else moves around that point.
+    private func rippleStart(of clip: Project.TimelineClip, in primaryIndex: Int, from oldDuration: TimeInterval, to newDuration: TimeInterval) {
+        let start = clip.timelineIn, change = newDuration - oldDuration
+        for index in projectRef.timeline.tracks.indices
+        where index != primaryIndex && !projectRef.timeline.tracks[index].isLocked {
+            if change < 0 {
+                _ = deleteRangeInTrack(trackIndex: index, startTime: start, endTime: start - change)
+            } else {
+                shiftClipsAfter(start, by: change, trackIndex: index)
+            }
+        }
+        shiftClipsAfter(start + oldDuration - 0.001, by: change, trackIndex: primaryIndex)
+        if change < 0 {
+            rippleTimedItems(removing: start, to: start - change)
+        } else {
+            projectRef.rippleTimedItems(insertingAt: start, width: change)
+        }
     }
 
     /// Split a segment into two parts at a specified timeline time. Goes through `splitClip`, so the

@@ -45,7 +45,7 @@ extension ExportEngine {
     }
 
     private func needsBurnIn(_ project: Project, _ options: ExportOptions) -> Bool {
-        options.includeCameramanWatermark || !project.overlays.isEmpty || !project.subtitles.isEmpty
+        options.includeCameramanWatermark || !project.overlayConfigs.isEmpty
     }
 
     private func buildBaseVideoComposition(
