@@ -53,12 +53,17 @@ final class MusicRendererTests: XCTestCase {
     }
 
     /// A style renders in segments; the same score as code renders in one pass. Both must be the same music.
-    func testSegmentsJoinWithoutASeam() async throws {
+    func testLofiSegmentsJoinWithoutASeam() async throws { try await checkSeams(.lofi) }
+    /// These two hold the longest notes, so they are the ones a short lead-in would cut.
+    func testAmbientSegmentsJoinWithoutASeam() async throws { try await checkSeams(.ambient) }
+    func testCinematicSegmentsJoinWithoutASeam() async throws { try await checkSeams(.cinematic) }
+
+    private func checkSeams(_ style: MusicStyle) async throws {
         let options = MusicRenderOptions(duration: 92, seed: 3)
         let urls = [tempURL(), tempURL()]
         defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
-        try await MusicRenderer.render(MusicSource(score: .style(.lofi), options: options), to: urls[0])
-        try await MusicRenderer.render(MusicSource(score: .code("Score.styles.lofi(m, options);"), options: options), to: urls[1])
+        try await MusicRenderer.render(MusicSource(score: .style(style), options: options), to: urls[0])
+        try await MusicRenderer.render(MusicSource(score: .code("Score.styles.\(style.rawValue)(m, options);"), options: options), to: urls[1])
         let (joined, whole) = (try samples(of: urls[0]), try samples(of: urls[1]))
         XCTAssertEqual(joined.count, whole.count)
 
@@ -70,9 +75,27 @@ final class MusicRendererTests: XCTestCase {
         // Halves meet at 44 or 48 s. What differs is vinyl and drum noise, which is random anyway.
         for start in [20.0, 43.5, 47.5, 60] {
             let gap = difference(from: start, to: start + 1)
-            print("seam", start, gap)
             XCTAssertLessThan(gap, 0.25, "at \(start) s")
         }
+    }
+
+    func testAPluckedStringIsInTune() async throws {
+        let url = tempURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await MusicRenderer.render(MusicSource(score: .code("m.pluck('G5', 0.2, { vel: 1 });"), options: MusicRenderOptions(duration: 2)), to: url)
+        let audio = try samples(of: url)[24_000..<62_400].map(Double.init)
+        func strength(_ cents: Int) -> Double {
+            let step = 2 * Double.pi * 440 * pow(2, (79 - 69 + Double(cents) / 100) / 12) / 48_000
+            var (real, imaginary) = (0.0, 0.0)
+            for (i, sample) in audio.enumerated() {
+                let window = sin(.pi * Double(i) / Double(audio.count))
+                real += sample * window * cos(step * Double(i))
+                imaginary += sample * window * sin(step * Double(i))
+            }
+            return real * real + imaginary * imaginary
+        }
+        let best = try XCTUnwrap(stride(from: -40, through: 40, by: 2).max { strength($0) < strength($1) })
+        XCTAssertLessThanOrEqual(abs(best), 4, "cents away from G5")
     }
 
     func testASampleIsRenderedOnceAndKept() async throws {
