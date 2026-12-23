@@ -1,4 +1,8 @@
 # Tech Spec — Engine/Project Model/API
+
+> Spec inicial, se conserva como referencia. Lo que cambió al construir: la transcripción usa **WhisperKit**, no
+> Whisper.cpp. El estado actual está en [DEV_ONBOARDING.md](DEV_ONBOARDING.md).
+
 Este documento describe una implementación recomendada para un producto **mac-first**, con un motor (engine) en Swift desacoplado de la UI.
 
 ## 1) Arquitectura por capas

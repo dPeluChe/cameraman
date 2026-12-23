@@ -1,4 +1,4 @@
-# labs-cameraman — Documentación
+# Cameraman — Documentación
 
 > Índice de documentación técnica del proyecto.
 
@@ -14,7 +14,7 @@
 ## Landing page
 
 La landing vive en un repo separado: [`dPeluChe/cameraman-landing`](https://github.com/dPeluChe/cameraman-landing)
-(React + Tailwind + framer-motion, deployada a [cameraman.dev](https://cameraman.dev) via Vercel).
+(Astro, estática, en inglés y español, deployada a [cameraman.dev](https://cameraman.dev) via Vercel).
 El `index.html` en esta carpeta es el landing legacy de GitHub Pages (superseded, kept for backwards compat).
 
 ## Archivos activos en `docs/`
@@ -22,10 +22,18 @@ El `index.html` en esta carpeta es el landing legacy de GitHub Pages (superseded
 | Archivo | Contenido |
 |---------|-----------|
 | [DEV_ONBOARDING.md](DEV_ONBOARDING.md) | **Empieza aquí** — arquitectura, setup, patrones clave |
-| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones (current: v0.7.1) |
+| [RELEASE.md](RELEASE.md) | Proceso de release: `make release`, preparación y fallos |
+| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones |
 | [TASK_TODO.md](TASK_TODO.md) | Backlog de tareas pendientes |
 | [PRD.md](PRD.md) | Product requirements (referencia de diseño inicial) |
 | [TECH_SPEC.md](TECH_SPEC.md) | Tech spec inicial (referencia arquitectural) |
+| [UI_THEMING.md](UI_THEMING.md) | Reglas de color y apariencia (`AppColor`) |
+| [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | Política de privacidad |
+| [APP_STORE_METADATA.md](APP_STORE_METADATA.md) | Textos de producto escritos para la App Store (la app ya no va ahí) |
+| [PERF_MEMORY_AUDIT_2026-10.md](PERF_MEMORY_AUDIT_2026-10.md) | Auditoría de rendimiento y memoria |
+| [FEATURES/](FEATURES/) | Motion y música: cómo funcionan |
+| [RESEARCH/](RESEARCH/) | Investigaciones y revisiones, con fecha |
+| [DESIGN/](DESIGN/) | Mocks de UI antes de construir |
 
 ## Trabajo completado
 
@@ -41,7 +49,7 @@ Ver [`branding/`](branding/) para los assets de identidad (AppIcon, DMG backgrou
 
 ## Reglas de escritura
 
-1. Solo `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE` (y opcionalmente `CHANGELOG.md`) en raíz del proyecto
+1. Solo `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` (y opcionalmente `CHANGELOG.md`) en raíz del proyecto
 2. Todo lo demás va en `docs/`
 3. Nombres de archivo en `UPPERCASE_SNAKE_CASE.md`
 4. No crear docs de feature una vez que la feature está en el código — usar el CHANGELOG y el código mismo como source of truth

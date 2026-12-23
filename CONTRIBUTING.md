@@ -6,8 +6,8 @@ Thanks for your interest in contributing! Cameraman is a macOS local-first scree
 
 ```bash
 # Clone
-git clone https://github.com/dPeluChe/labs-cameraman.git
-cd labs-cameraman
+git clone https://github.com/dPeluChe/cameraman.git
+cd cameraman
 
 # Open in Xcode and run the CameramanApp scheme
 open CameramanApp/CameramanApp.xcodeproj
@@ -19,19 +19,19 @@ cd EngineKit && swift build && swift test
 Requirements:
 
 - macOS 13 (Ventura) or later — macOS 14+ for development is recommended
-- Xcode 15+
-- Swift 5.9+
+- Xcode 16+ (the code is Swift 5.9; WhisperKit's dependencies need the Swift 6 toolchain)
 
 ## Project layout
 
 ```
-labs-cameraman/
+cameraman/
 ├── App/                       # SwiftUI app sources (CameramanApp scheme)
 ├── CameramanApp/              # Xcode project, entitlements, assets
 ├── EngineKit/                 # Pure Swift package — capture, edit, export, transcribe
-├── docs/                      # CHANGELOG, PRD, TECH_SPEC, DEV_ONBOARDING, TASK_*
-├── scripts/build-dmg.sh       # Packaging script
-├── Makefile                   # build / verify / dmg / release targets
+├── MCPServer/                 # MCP server (cameraman-mcp) embedded in the app
+├── docs/                      # CHANGELOG, PRD, TECH_SPEC, DEV_ONBOARDING, RELEASE, TASK_*
+├── scripts/                   # Release steps, ffmpeg build, MCP embedding, bench
+├── Makefile                   # make help lists the targets
 ├── README.md                  # Quick overview
 ├── CLAUDE.md                  # Guidance for AI assistants working on the repo
 └── LICENSE                    # MIT
@@ -43,13 +43,12 @@ See [`docs/DEV_ONBOARDING.md`](docs/DEV_ONBOARDING.md) for architecture and key 
 
 | Command | What it does |
 |---------|-------------|
-| `make build` | Universal Release build (arm64 + x86_64) |
-| `make build-arm` | Native arm64-only Release build (faster, dev only) |
-| `make verify` | Confirm the binary is universal |
-| `make dmg` | Repackage the existing build into a `.dmg` |
-| `make release` | Full beta pipeline: build + verify + dmg |
-| `make clean` | Remove `dist/` and `CameramanApp/build/` |
+| `make build-arm` | Native Release build with your development certificate |
+| `make clean-build` | Remove release build leftovers |
+| `make clean` | Remove every build output, DMGs included |
 | `make help` | List all targets |
+
+`make release` (signed, notarized, installed) needs the maintainer's certificate: [`docs/RELEASE.md`](docs/RELEASE.md).
 
 EngineKit tests run separately:
 

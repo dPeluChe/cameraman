@@ -1,6 +1,6 @@
 # Task Backlog
 
-> Updated: 2026-12-01
+> Updated: 2026-12-22
 > Only unfinished work. Completed work lives in `TASK_COMPLETED/`.
 > Ordered by impact and proximity to release, not chronology.
 
@@ -29,7 +29,7 @@ May 2026 (pre-publication push): ultrawide writer fix, mic overload, telemetry s
 - [x] **Flush edits on quit** — autosave is a 1 s debounce held by `[weak self]`; quitting or closing inside that second loses the edit, and `applicationWillTerminate` does not flush. (S) `done 2026-10-04` (#64). Check by hand: edit, then Cmd+Q at once.
 - [x] **Helper signing** — sign `cameraman-mcp` with `--timestamp` and build it universal (arm64 only today); needed before notarization. (S) `done 2026-10-04` (#65). The `--timestamp` path with the Developer ID certificate first runs in the release build.
 - [ ] **Manual validation** (nothing here has run on screen): global hotkeys fire with the app in the background (PR #53 has unit tests only); the agent-freeze notice shows and releases (#57); Claude Code connects over the in-app HTTP server (#55); one 30-60 minute recording and export (nothing has run past an hour). (S, waiting)
-- [ ] **At the end of the batch**: `make release`, signed with the installed Developer ID certificate, notarize, staple, open on a clean user. The notary profile `cameraman-notary` is **not** in this machine's keychain yet (`xcrun notarytool store-credentials cameraman-notary`).
+- [ ] **At the end of the batch**: set the version, `make release` (`docs/RELEASE.md`), open on a clean user, tag and publish. A 0.7.1 (12) test build was signed, notarized and installed on 2026-12-22.
 - [ ] **Public pieces** — privacy policy at a public URL (text in `docs/PRIVACY_POLICY.md`; GitHub Pages is not enabled and the landing is undecided), a minimal landing with the download link, and a decision on price and license (open source plus a signed build, amount open; the competitor is $9 one-time).
 
 ### 0.7.2 — cheap gaps against competitors
@@ -88,7 +88,7 @@ Source: `docs/RESEARCH/EDITROOM_REVIEW_2026-12.md`.
 - [ ] **Perf: scrub cache** — decoded frames (12/s, HEIC, memory-mapped) for instant scrubbing of long-GOP 4K screen recordings.
 - [ ] **FCPXML export** — the timeline for Final Cut Pro and DaVinci Resolve.
 - [ ] **Search inside clips** — by what was said (transcripts exist) and by what is shown (Vision labels).
-- [ ] **Release in two scripts** — `release.sh` (archive, sign nested binaries with a timestamp, notarize, staple, DMG, built outside synced folders) and `publish.sh` (GitHub Release and the update feed).
+- [ ] **Publish script** (S) — GitHub Release and the update feed in one command. The first half, `make release` (check, build, sign, verify, DMG, notarize, clean, install), is done 2026-12-22.
 - [ ] **Design mocks first** — an HTML mock in `docs/DESIGN/` with its screenshot before a UI redesign.
 
 ## Timeline review findings `added: 2026-10-05`

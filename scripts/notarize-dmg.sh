@@ -7,16 +7,17 @@ set -euo pipefail
 # never type it again):
 #
 #   xcrun notarytool store-credentials cameraman-notary \
-#       --apple-id antonio@feedby.ai \
+#       --apple-id antonio@dpeluche.dev \
 #       --team-id NQHHJ85736 \
 #       --password <app-specific-password>   # from appleid.apple.com
 #
 # Usage:
-#   ./scripts/notarize-dmg.sh dist/Cameraman-beta-0.6.1.8.dmg
+#   ./scripts/notarize-dmg.sh                 # the newest DMG in dist/
+#   ./scripts/notarize-dmg.sh path/to.dmg
 #   PROFILE=other-profile ./scripts/notarize-dmg.sh path/to.dmg
 
-PROFILE="${PROFILE:-cameraman-notary}"
-DMG="${1:-}"
+source "$(dirname "$0")/release-lib.sh"
+DMG="${1:-$(latest_dmg)}"
 
 if [[ -z "$DMG" || ! -f "$DMG" ]]; then
   echo "❌ Pass the DMG path: ./scripts/notarize-dmg.sh <file.dmg>" >&2
@@ -31,6 +32,6 @@ xcrun stapler staple "$DMG"
 
 echo "🔎 Validating…"
 xcrun stapler validate "$DMG"
-spctl -a -vvv -t install "$DMG" 2>&1 | grep -E "accepted|source" || true
+spctl -a -t install "$DMG" || die "macOS does not accept $DMG"
 
 echo "✅ Done — $DMG is notarized and stapled."

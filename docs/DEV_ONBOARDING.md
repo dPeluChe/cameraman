@@ -1,6 +1,6 @@
 # Cameraman — Developer Onboarding
 
-**Versión**: 0.6.1-dev | **macOS 13+** | **Swift 5.9+** | **Última actualización**: 2026-05-19
+**macOS 13+** | **Xcode 16+** | **Última actualización**: 2026-12-22 | La versión actual está en el [README](../README.md)
 
 ---
 
@@ -16,8 +16,7 @@ Cameraman es una app nativa macOS para grabar pantalla + cámara + audio como pi
 
 ### Requisitos
 - macOS 13+ (Ventura)
-- Xcode 15+
-- Swift 5.9+
+- Xcode 16+ (el código es Swift 5.9; las dependencias de WhisperKit piden la toolchain de Swift 6)
 
 ### Correr la app
 ```bash
@@ -32,7 +31,7 @@ Al iniciar por primera vez, la app pide permisos de Screen Recording, Camera y M
 cd EngineKit
 swift build              # build debug
 swift build -c release   # build release
-swift test               # todos los tests (~32K LOC de tests)
+swift test               # todos los tests
 swift test --filter ZoomPlanGeneratorTests  # test específico
 ```
 
@@ -55,20 +54,24 @@ la reproducción en la app (seek, player): para eso, Instruments.
 
 ```
 cameraman/
-├── App/Sources/Cameraman/       ← SwiftUI app (~16K LOC)
-├── EngineKit/Sources/EngineKit/ ← Engine Swift Package (~22K LOC)
+├── App/Sources/Cameraman/       ← SwiftUI app
+├── EngineKit/Sources/EngineKit/ ← Engine Swift Package
 │   ├── Capture/                 ← Grabación (screen, camera, mic, telemetry)
 │   ├── Editor/                  ← Modelo de edición no-destructivo
 │   ├── Preview/                 ← Playback con edits aplicados
 │   ├── Export/                  ← Export MP4/GIF en background
 │   ├── Zoom/                    ← Pipeline auto-zoom desde telemetría
-│   ├── Transcription/           ← STT offline (Whisper.cpp)
+│   ├── Transcription/           ← STT offline (WhisperKit)
 │   ├── Intelligence/            ← Servicio AI (actor)
+│   ├── Agent/                   ← Backend del asistente (Claude Code)
+│   ├── Motion/ · Music/         ← Títulos animados y música generada
 │   ├── Shared/                  ← Compositor, AudioMixBuilder, CompositionBuilder
 │   ├── Store/                   ← Persistencia de proyectos (ProjectStore)
 │   ├── Queue/                   ← Job queue para tareas de background
 │   ├── Library/                 ← Listado, búsqueda, tags (ProjectLibrary)
 │   └── Models/                  ← Tipos core: Project, Timeline, Clip, Overlay
+├── MCPServer/                   ← Servidor MCP (cameraman-mcp), embebido en la app
+├── scripts/ + Makefile          ← Release, ffmpeg, bench
 └── CameramanApp/                ← Xcode project + entitlements
 ```
 
@@ -134,7 +137,8 @@ Projects/<project_id>/
 ├── sources/            ← screen.mov, camera.mov, mic_audio.m4a, system_audio.m4a
 ├── telemetry/          ← cursor.jsonl, keys.jsonl
 ├── proxies/            ← versiones low-res para preview fluido
-├── cache/              ← thumbnails, waveforms
+├── assets/             ← media importada, motion y música generados
+├── cache/              ← thumbnails, waveforms, voice/ (mic aislado)
 ├── renders/            ← exports
 └── transcript/         ← transcript.json, captions.srt/.vtt
 ```
@@ -181,7 +185,9 @@ La app sigue la apariencia del sistema por defecto; el usuario puede forzar Ligh
 
 ---
 
-## Features implementadas (v0.5.1)
+## Features implementadas
+
+Resumen; el detalle por versión está en el [CHANGELOG](CHANGELOG.md).
 
 ### Grabación
 - Screen via ScreenCaptureKit (display/ventana/área)
@@ -220,12 +226,12 @@ La app sigue la apariencia del sistema por defecto; el usuario puede forzar Ligh
 - **Web 1080p H.264** — web sharing
 - **High 1080p HEVC** — calidad/tamaño optimizado
 - **4K HEVC** — 3840×2160, 60fps, 30Mbps
-- **Portrait 1080p H.264** — formato vertical
+- **Portrait 1080p, Portrait 4:5 y Square H.264** — formatos verticales y sociales
 - **Animated GIF** — configurable fps, max-size, loop
 - Per-segment camera positions, visual effects, audio incluidos
 
 ### Transcripción
-- `TranscriptionEngine` — STT offline vía Whisper.cpp
+- `TranscriptionEngine` — STT offline vía WhisperKit (Apple silicon); baja el modelo la primera vez
 - Genera transcript.json + captions.srt/vtt
 - Export de captions como TXT/SRT/VTT
 
@@ -246,8 +252,8 @@ Para entender el proyecto rápido, leer en este orden:
 
 ## Permisos (sin sandbox)
 
-Desde 0.8 la app no usa App Sandbox: lanza los CLIs de agentes del usuario (`claude`), que no pueden leer su login
-desde un sandbox heredado. Se distribuye como DMG notarizado con hardened runtime; no va a la Mac App Store.
+Desde 0.8 (en desarrollo) la app no usa App Sandbox: lanza los CLIs de agentes del usuario (`claude`), que no pueden leer su login
+desde un sandbox heredado. Se distribuye como DMG notarizado con hardened runtime (`make release`, ver [RELEASE.md](RELEASE.md)); no va a la Mac App Store.
 Ver `docs/RESEARCH/IN_APP_AGENT_2026-11.md`. Entitlements en `CameramanApp/CameramanApp.entitlements`:
 - `com.apple.security.device.camera`
 - `com.apple.security.device.audio-input`
@@ -268,27 +274,22 @@ Datos en `~/Library/Application Support/Cameraman/` (`AppDirectories`): `Project
 
 ---
 
-## Problemas conocidos (2026-04-23)
+## Problemas conocidos
 
-| ID | Descripción | Prioridad |
-|----|------------|-----------|
-| B-AVW | AVAssetWriter falla en displays ultrawide (3440×1440) dejando screen.mov corrupto. Detectado y loguea el error; causa raíz pendiente de aislar. | 🔴 Alta |
-| B-RETINA | Zoom apunta a coordenadas incorrectas en displays Retina (points ≠ pixels) y en grabaciones por área (captureRect). | 🟡 Media |
-| B-WHISPER | Transcripción devuelve texto simulado — Whisper.cpp no integrado aún. | 🟡 Media |
+Viven en [TASK_TODO.md](TASK_TODO.md), para no tener dos listas.
 
 ---
 
 ## Tests
 
 ```bash
-cd EngineKit && swift test          # ~32K LOC de tests
+cd EngineKit && swift test
 swift test --filter EditorModelTests
 swift test --parallel
 ```
 
-Dos suites con fallos esperados (pre-existentes, no son regressions):
-- `CaptureEngineTests` — singleton no se puede re-inicializar en test
-- `CrashReporterTests` — requiere I/O real en sandbox
+CI corre solo las suites listadas en `.github/workflows/ci.yml`; una suite nueva se agrega ahí. Fuera de CI hay fallos
+conocidos (`PreviewEngineTests`, `ProjectThumbnailTests`, `ThumbnailCacheTests` y otras), anotados en TASK_TODO.
 
 ---
 
@@ -315,6 +316,7 @@ To add a new output format (e.g., "YouTube 4K" or "Twitter Optim"):
 | Doc | Contenido |
 |-----|-----------|
 | [CHANGELOG.md](CHANGELOG.md) | Historial de versiones |
+| [RELEASE.md](RELEASE.md) | Proceso de release: `make release`, preparación y fallos |
 | [TASK_TODO.md](TASK_TODO.md) | Backlog priorizado |
 | [PRD.md](PRD.md) | Requisitos originales del producto |
 | [TECH_SPEC.md](TECH_SPEC.md) | Tech spec inicial |

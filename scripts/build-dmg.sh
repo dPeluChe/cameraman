@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$(dirname "$0")/release-lib.sh"
 APP_NAME="CameramanApp"
 VOLUME_NAME="Cameraman"
 DMG_BASENAME="Cameraman-beta"
 
 # APP_PATH overrides the default (e.g. a notarized .app exported from Xcode Organizer)
 SRC_APP="${APP_PATH:-$ROOT/CameramanApp/build/Build/Products/Release/${APP_NAME}.app}"
-DIST_DIR="$ROOT/dist"
 STAGING="$DIST_DIR/staging"
 BG_SRC="$ROOT/docs/branding/dmg-background@2x.jpg"
 BG_TMP="$DIST_DIR/dmg-bg.png"
@@ -28,13 +27,14 @@ VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$SRC_A
 BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$SRC_APP/Contents/Info.plist")
 DMG_OUT="$DIST_DIR/${DMG_BASENAME}-${VERSION}.${BUILD}.dmg"
 
-rm -rf "$STAGING" "$DMG_OUT"
+rm -rf "${STAGING:?}" "${DMG_OUT:?}"
 mkdir -p "$STAGING"
 
-# Force-unmount any leftover create-dmg volumes from previous runs (Resource-busy guard)
-for vol in /Volumes/dmg.*; do
-  [[ -d "$vol" ]] && hdiutil detach -force "$vol" >/dev/null 2>&1 || true
-done
+# Leftover create-dmg volumes block the next run. Only ours: another project may be packaging right now.
+hdiutil info | awk -v dist="$DIST_DIR/" '
+  /^image-path/ { ours = index($0, dist) > 0 }
+  ours && match($0, /\/Volumes\/dmg\..*/) { print substr($0, RSTART) }
+' | while IFS= read -r vol; do hdiutil detach -force "$vol" >/dev/null 2>&1 || true; done
 # Remove orphaned temporary read-write DMGs from a previous failed run
 rm -f "$DIST_DIR"/rw.*.dmg
 
@@ -54,6 +54,15 @@ create-dmg \
   --no-internet-enable \
   "$DMG_OUT" \
   "$STAGING"
+
+rm -rf "${STAGING:?}" "${BG_TMP:?}"
+
+ID="$(developer_id)"
+if [[ -n "$ID" ]]; then
+  codesign --force --timestamp --sign "$ID" "$DMG_OUT"
+else
+  echo "⚠️  No Developer ID certificate: the DMG is unsigned and cannot be notarized"
+fi
 
 echo ""
 echo "✅ DMG: $DMG_OUT"

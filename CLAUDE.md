@@ -4,10 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Project Studio** (codename: labs-cameraman) is a macOS local-first screen recording and video editing application. It captures screen, camera, and audio as separate tracks, enables non-destructive editing, and exports to common video formats.
+**Cameraman** (first codename: Project Studio) is a macOS local-first screen recording and video editing application. It captures screen, camera, and audio as separate tracks, enables non-destructive editing, and exports to common video formats.
 
 - **Platform:** macOS 13+ (Ventura required for ScreenCaptureKit system audio)
-- **Language:** Swift 5.9+
+- **Language:** Swift 5.9 (building needs Xcode 16+, for WhisperKit's Swift 6 dependencies)
 - **Architecture:** EngineKit (Swift Package) + SwiftUI App
 
 ## Entry Points
@@ -48,6 +48,12 @@ not into the global `~/Library/Developer/Xcode/DerivedData`:
 xcodebuild -project CameramanApp/CameramanApp.xcodeproj -scheme CameramanApp -configuration Debug \
   -destination 'platform=macOS' -derivedDataPath build/dd build
 ```
+
+Release: `make release` checks, builds with Developer ID, verifies, packages, notarizes, cleans up and installs in
+`/Applications`. It uploads to Apple and replaces the installed app, so run it only when asked. It never publishes.
+See `docs/RELEASE.md`.
+
+Commits in this repo are authored with `antonio@dpeluche.dev` (set in the repo's git config).
 
 Remove a worktree with `git worktree remove`, so its `build/` and `.build/` go with it.
 
@@ -233,10 +239,12 @@ Root-level (open-source basics):
 Inside `docs/`:
 
 - `docs/DEV_ONBOARDING.md` - **Start here** — architecture, setup, key patterns
+- `docs/RELEASE.md` - Release process: `make release`, setup, failures
+- `docs/PRIVACY_POLICY.md` - What stays on the Mac and what the optional assistant sends
 - `docs/UI_THEMING.md` - Color/theming rules: `AppColor` semantic palette, adapt-vs-fixed decision rule (app follows system appearance, no lock)
 - `docs/PRD.md` - Product requirements, user flows, MVP scope
 - `docs/TECH_SPEC.md` - API contracts, data schemas, sync strategy
 - `docs/TASK_TODO.md` - Pending features and improvements
 - `docs/TASK_COMPLETED/` - Completed work by session (YYMM.md format)
-- `docs/CHANGELOG.md` - Version changelog (current: **v0.7.0**, Unreleased → 0.8.0)
+- `docs/CHANGELOG.md` - Version changelog (the current version is in `README.md`)
 - `docs/ARCHIVED/` - Historical docs (recovery summaries, validation reports)

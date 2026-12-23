@@ -1,6 +1,9 @@
 # App Store Metadata — Cameraman
 
-Copy-paste ready for App Store Connect.
+> Cameraman ships as a notarized DMG and, without App Sandbox, cannot go to the Mac App Store (decided 2026-11). Kept as
+> source for product copy.
+
+Written for App Store Connect.
 Fields marked ⚠️ need a URL before submitting.
 
 ---

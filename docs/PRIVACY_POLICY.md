@@ -1,13 +1,14 @@
 # Privacy Policy — Cameraman
 
-_Last updated: June 2026_
+_Last updated: December 2026_
 
-**Cameraman does not collect, transmit, or share any personal data.**
+**Cameraman does not collect any personal data.** Your recordings stay on your Mac unless you turn on and use an AI
+assistant, described below.
 
 ## Local-first by design
 
 All recordings, projects, captions, and exported files are stored locally on
-your Mac. No account is required to use the app, and the app works fully offline.
+your Mac. No account is required to use the app. Recording, editing and exporting work offline.
 
 ## Camera, microphone, and screen access
 
@@ -18,7 +19,7 @@ never uploaded, transmitted, or shared.
 ## On-device transcription
 
 Speech-to-text transcription runs **entirely on-device** (Apple Silicon). The
-audio used for transcription is never sent to any server.
+audio used for transcription is never sent to any server. The first use downloads the speech model.
 
 ## Software updates
 
@@ -29,8 +30,15 @@ information** — it only fetches the list of published releases.
 ## Automation (MCP server)
 
 The optional built-in MCP server runs locally and lets AI assistant apps on your
-Mac edit your projects. It does not transmit your projects anywhere; all
-operations happen on your machine against your local project files.
+Mac edit your projects. Cameraman itself does not send your projects anywhere, but
+the assistant you connect receives what it asks for (such as project details,
+transcripts and preview frames) and handles it under its own provider's terms.
+
+## AI assistant chat
+
+The optional chat inside the app runs Claude Code, installed by you, with your own
+Claude account. Your messages and the project content it reads to answer them are
+sent to Anthropic under your agreement with them. Nothing is sent if you don't use it.
 
 ## Data collected
 
