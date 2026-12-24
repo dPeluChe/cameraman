@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> Working toward **0.8.0**, which ships once the in-app assistant is done (decided 2026-11-07; 0.7.1 is not
-> released on its own). Rename this header to `[0.8.0] - <date>` when the batch is built, signed and notarized.
+> Working toward **0.8.0**, which ships once the in-app assistant is done (decided 2026-11-07; 0.7.x builds are
+> test builds, not published). Rename this header to `[0.8.0] - <date>` when the batch is built, signed and notarized.
 
 ### Added
 - **Show or hide subtitles** — a switch in the Subtitles tool, the same as the eye on the timeline. It is saved with the project and hides them in the preview and in exports, without deleting them.

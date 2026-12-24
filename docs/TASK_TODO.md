@@ -17,7 +17,7 @@ May 2026 (pre-publication push): ultrawide writer fix, mic overload, telemetry s
 
 ## Release plan — 0.7.x series `added: 2026-10-04`
 
-> Decided 2026-10-04. Updated 2026-11-07: the next release is **0.8.0**; 0.7.1 is only the number of test builds. Mobile is on hold; the focus is the desktop app. The last published release is **v0.6.3 (June)**.
+> Decided 2026-10-04. Updated 2026-11-07: the next release is **0.8.0**; 0.7.x numbers are only for test builds (0.7.2 since 2026-12-24). Mobile is on hold; the focus is the desktop app. The last published release is **v0.6.3 (June)**.
 >
 > **Build, sign, notarize and tag happen once, at the end of a batch, after validating everything together**, not per PR or per version. Until then we merge to `main` and test locally. Principle: ship what works and is verified, close the cheap gaps against competitors (see `RESEARCH/COMPETITOR_SMOOTH_RECORDER.md`), do not chase a different product (screenshots, 3D angles). Sizes are relative guesses (S/M/L), not estimates. PRs get the multi-agent simplify pass only when the code change is heavy.
 
