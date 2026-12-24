@@ -60,3 +60,14 @@ struct WhatsNewView: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+struct WhatsNewMenuItem: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("What's New in Cameraman") {
+            openWindow(id: WindowID.mainEditor)
+            WhatsNewCenter.shared.showLatest()
+        }
+    }
+}

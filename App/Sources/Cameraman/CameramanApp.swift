@@ -79,9 +79,7 @@ struct CameramanApp: App {
                     NSWorkspace.shared.open(AppLinks.repo)
                 }
 
-                Button("What's New in Cameraman") {
-                    NotificationCenter.default.post(name: .showWhatsNew, object: nil)
-                }
+                WhatsNewMenuItem()
 
                 Button("Check for Updates...") {
                     AppUpdater.shared.checkForUpdates(userInitiated: true)

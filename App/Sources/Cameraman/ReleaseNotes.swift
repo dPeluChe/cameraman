@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// What the user sees after an update. Newest first; `make check` requires an entry for the version being built.
@@ -31,17 +32,6 @@ struct ReleaseNotes: Identifiable {
     ]
 
     static var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
-    static var latest: ReleaseNotes? { all.first }
-
-    /// Notes for the versions installed since the last launch, marked as seen. A new user has nothing to compare with.
-    static func takeUnseen(isNewUser: Bool, defaults: UserDefaults = .standard) -> [ReleaseNotes] {
-        let key = "whatsNew.lastSeenVersion"
-        let lastSeen = defaults.string(forKey: key)
-        defaults.set(current, forKey: key)
-        if lastSeen == nil && isNewUser { return [] }
-        return unseen(since: lastSeen, current: current)
-    }
-
     static func unseen(since lastSeen: String?, current: String, in notes: [ReleaseNotes] = all) -> [ReleaseNotes] {
         guard let lastSeen else { return notes.filter { $0.version == current } }
         return notes.filter {
@@ -49,4 +39,33 @@ struct ReleaseNotes: Identifiable {
                 && $0.version.compare(current, options: .numeric) != .orderedDescending
         }
     }
+}
+
+/// What the main window's What's New sheet shows. Shared so the Help menu works with that window closed.
+@MainActor
+final class WhatsNewCenter: ObservableObject {
+    static let shared = WhatsNewCenter()
+
+    @Published private(set) var notes: [ReleaseNotes] = []
+    private let defaults: UserDefaults
+    private let key = "whatsNew.lastSeenVersion"
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    /// A new user has nothing to compare with, so this version counts as seen.
+    func showAfterUpdate(isNewUser: Bool) {
+        let lastSeen = defaults.string(forKey: key)
+        let unseen = lastSeen == nil && isNewUser ? [] : ReleaseNotes.unseen(since: lastSeen, current: ReleaseNotes.current)
+        if unseen.isEmpty { markSeen() } else { notes = unseen }
+    }
+
+    func showLatest() { notes = Array(ReleaseNotes.all.prefix(1)) }
+
+    /// Seen only once the sheet closes, so quitting before that shows it again.
+    func dismiss() {
+        notes = []
+        markSeen()
+    }
+
+    private func markSeen() { defaults.set(ReleaseNotes.current, forKey: key) }
 }

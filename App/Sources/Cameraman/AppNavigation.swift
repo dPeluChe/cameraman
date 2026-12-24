@@ -20,7 +20,7 @@ struct AppNavigation: View {
     @State private var tagsCandidate: ProjectSummary?
     @State private var tagsText = ""
     @State private var mergeCandidate: ProjectSummary?
-    @State private var whatsNew: [ReleaseNotes] = []
+    @ObservedObject private var whatsNew = WhatsNewCenter.shared
     @ObservedObject private var assistant = AssistantChatModel.shared
 
     init(viewModel: AppNavigationViewModel = AppNavigationViewModel()) {
@@ -31,9 +31,9 @@ struct AppNavigation: View {
         splitView
             .task {
                 await Task.yield()
-                await viewModel.loadProjects()
+                await viewModel.loadProjects(force: true)
                 viewModel.startWatchingProjectsDirectory()
-                whatsNew = ReleaseNotes.takeUnseen(isNewUser: viewModel.projects.isEmpty)
+                if viewModel.hasLoaded { whatsNew.showAfterUpdate(isNewUser: viewModel.projects.isEmpty) }
             }
             .onDisappear {
                 viewModel.stopWatchingProjectsDirectory()
@@ -67,11 +67,9 @@ struct AppNavigation: View {
     private var splitView: some View {
         projectAlerts(for: splitViewBase)
             .frame(minWidth: 1080, minHeight: 720)
-            .sheet(isPresented: Binding(get: { !whatsNew.isEmpty }, set: { if !$0 { whatsNew = [] } })) {
-                WhatsNewView(notes: whatsNew)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .showWhatsNew)) { _ in
-                whatsNew = ReleaseNotes.latest.map { [$0] } ?? []
+            .sheet(isPresented: Binding(get: { !whatsNew.notes.isEmpty && mergeCandidate == nil },
+                                        set: { if !$0 { whatsNew.dismiss() } })) {
+                WhatsNewView(notes: whatsNew.notes)
             }
             .sheet(item: $mergeCandidate) { source in
                 MergeProjectSheet(
@@ -321,8 +319,9 @@ struct AppNavigation: View {
                         .id(projectId)
                 } else {
                     ProgressView("Loading project...")
-                        .task {
+                        .task(id: projectId) {
                             await viewModel.loadProjects(force: true)
+                            guard !Task.isCancelled, viewModel.selectedItem == .project(projectId) else { return }
                             if viewModel.project(for: projectId) == nil { viewModel.selectedItem = .home }
                         }
                 }
