@@ -15,6 +15,8 @@ if [[ -x "$FFMPEG" ]]; then
 fi
 version="$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' "$ROOT/CameramanApp/CameramanApp.xcodeproj/project.pbxproj" | sort -u)"
 grep -qF "**Version**: $version " "$ROOT/README.md" || die "README.md does not say version $version, the one in the Xcode project"
+grep -qF "version: \"$version\"" "$ROOT/App/Sources/Cameraman/ReleaseNotes.swift" \
+  || die "ReleaseNotes.swift has no entry for $version: What's New would be empty after the update"
 if [[ -z "${ALLOW_DIRTY:-}" && -n "$(git -C "$ROOT" status --porcelain)" ]]; then
   die "Uncommitted changes: a release must match a commit (ALLOW_DIRTY=1 to skip)"
 fi

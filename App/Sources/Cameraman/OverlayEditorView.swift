@@ -32,11 +32,8 @@ struct OverlayEditorView: View {
 
             // List of existing overlays
             if editor.project.overlays.isEmpty {
-                Text("No overlays yet. Use the tools above to add.")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                CompactEmptyState(icon: "square.on.circle", title: "No overlays yet",
+                                  message: "Add an arrow, a shape, text or an image with the tools above.")
             } else {
                 VStack(spacing: 4) {
                     ForEach(editor.project.overlays) { overlay in

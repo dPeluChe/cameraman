@@ -12,10 +12,11 @@ import EngineKit
 
 extension Notification.Name {
     static let openProject = Notification.Name("openProject")
+    static let showWhatsNew = Notification.Name("showWhatsNew")
 }
 
 enum AppNavigationItem: Hashable {
-    case recording
+    case home
     case project(ProjectId)
 }
 
@@ -34,7 +35,9 @@ enum ProjectSortOption: String, CaseIterable {
 @MainActor
 final class AppNavigationViewModel: ObservableObject {
     @Published private(set) var projects: [ProjectSummary] = []
-    @Published var selectedItem: AppNavigationItem = .recording
+    @Published var selectedItem: AppNavigationItem = .home
+    /// False until the first load ends, so Home does not greet a returning user as a new one.
+    @Published private(set) var hasLoaded = false
     @Published private(set) var loadErrorMessage: String?
     @Published var importNotesMessage: String?
     @Published var libraryLayout: ProjectLibraryLayout = .list
@@ -116,6 +119,10 @@ final class AppNavigationViewModel: ObservableObject {
         return result
     }
 
+    var recentProjects: [ProjectSummary] {
+        Array(projects.sorted { $0.updatedAt > $1.updatedAt }.prefix(6))
+    }
+
     var allTags: [String] {
         var tags = Set<String>()
         for project in projects {
@@ -134,6 +141,7 @@ final class AppNavigationViewModel: ObservableObject {
             return
         }
         lastLoadTime = now
+        defer { hasLoaded = true }
 
         do {
             let loadedProjects = try await library.listProjects()
@@ -179,7 +187,8 @@ final class AppNavigationViewModel: ObservableObject {
     func deleteProject(projectId: ProjectId) async {
         do {
             try await library.deleteProject(projectId: projectId)
-            await loadProjects()
+            if selectedItem == .project(projectId) { selectedItem = .home }
+            await loadProjects(force: true)
         } catch {
             loadErrorMessage = error.localizedDescription
         }

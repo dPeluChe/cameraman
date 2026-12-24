@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > test builds, not published). Rename this header to `[0.8.0] - <date>` when the batch is built, signed and notarized.
 
 ### Added
+- **Home** — with no project open, the main window has buttons to record, start from files or import, and your recent projects; the first time it explains the three steps. *Home* in the sidebar brings you back.
+- **What's New** — after an update, a window shows the main changes once. Open it again from Help → What's New in Cameraman.
 - **Show or hide subtitles** — a switch in the Subtitles tool, the same as the eye on the timeline. It is saved with the project and hides them in the preview and in exports, without deleting them.
 - **Sync with the edit** — a button in the Subtitles tool makes the subtitles again from the transcript on the video as it is cut now. Use it on projects whose subtitles were made before this version.
 - **Open-source licenses** — *About Cameraman* and Settings → About list the open-source software inside the app (FFmpeg, WhisperKit, Swift Argument Parser) with their licenses.
@@ -160,6 +162,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the new landing repo.
 
 ### Fixed
+- **Projects load while macOS asks about the Keychain** — the permission for the AI connection key no longer freezes the window. If you refuse it, connected apps keep their key instead of getting a new one.
+- **Deleting the open project** returns to Home instead of leaving "Loading project..." on screen.
 - **Subtitles out of sync after a cut** — they were placed at the times of the original recording. They now follow the edited video: trims, cuts, speed and moved clips, word by word. The same goes for SRT and VTT export, the times in the transcript window, silence and chapter suggestions, and what agents read with `get_captions`.
 - **Trimming the start of a clip** moved subtitles, music and drawings as if the end had been trimmed.
 - **Colors with transparency** came back as another color (a yellow turned red). Subtitle text can no longer become see-through.

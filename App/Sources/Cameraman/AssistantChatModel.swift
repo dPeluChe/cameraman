@@ -121,7 +121,8 @@ final class AssistantChatModel: ObservableObject {
 
     private func run(_ prompt: String, on backend: any AgentBackend) async {
         guard let server = await MCPHostService.shared.ensureRunning() else {
-            return fail("Cameraman's built-in server could not start: port \(MCPHostService.defaultPort) is in use.")
+            if case .failed(let reason) = MCPHostService.shared.state { return fail(reason) }
+            return fail("Cameraman's built-in server could not start.")
         }
         let context = AgentContext(mcpEndpoint: server.endpoint, mcpToken: server.token, instructions: instructions)
         for await event in backend.send(prompt, session: session, context: context) {

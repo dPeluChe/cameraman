@@ -38,6 +38,9 @@ struct AboutPreferencesView: View {
 
             // Links
             VStack(spacing: 10) {
+                linkRow(icon: "sparkles",
+                        label: "Full Changelog",
+                        url: AppLinks.changelog)
                 linkRow(icon: "chevron.left.forwardslash.chevron.right",
                         label: "Source Code",
                         url: AppLinks.repo)

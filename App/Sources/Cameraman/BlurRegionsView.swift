@@ -59,9 +59,8 @@ struct BlurRegionsView: View {
             }
 
             if regions.isEmpty {
-                Text("No blur regions.")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                CompactEmptyState(icon: "eye.slash", title: "Nothing blurred",
+                                  message: "Hide a key, an email or a face for part of the video.")
             } else {
                 ForEach(regions) { region in
                     regionRow(region)

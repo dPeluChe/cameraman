@@ -2,7 +2,7 @@
 //  AppUpdater.swift
 //  App
 //
-//  Checks GitHub releases for a newer version of Project Studio and
+//  Checks GitHub releases for a newer version of Cameraman and
 //  presents an NSAlert with the result. Background checks are silent
 //  on failure; user-initiated checks always report a result.
 //
@@ -41,7 +41,7 @@ final class AppUpdater {
                 } else if userInitiated {
                     let alert = NSAlert()
                     alert.messageText = "You're up to date"
-                    alert.informativeText = "Project Studio \(currentVersion) is the latest version."
+                    alert.informativeText = "Cameraman \(currentVersion) is the latest version."
                     alert.addButton(withTitle: "OK")
                     alert.runModal()
                 }
@@ -66,7 +66,7 @@ final class AppUpdater {
     private func showUpdateAvailable(version: String, releaseURL: URL?) {
         let alert = NSAlert()
         alert.messageText = "Update Available"
-        alert.informativeText = "Project Studio \(version) is available.\nYou have version \(currentVersion)."
+        alert.informativeText = "Cameraman \(version) is available.\nYou have version \(currentVersion)."
         alert.addButton(withTitle: "Download Update")
         alert.addButton(withTitle: "Later")
         if alert.runModal() == .alertFirstButtonReturn {
@@ -88,6 +88,7 @@ final class AppUpdater {
 enum AppLinks {
     static let help      = URL(string: "https://github.com/dPeluChe/cameraman#readme")!
     static let releases  = URL(string: "https://github.com/dPeluChe/cameraman/releases")!
+    static let changelog = URL(string: "https://github.com/dPeluChe/cameraman/blob/main/docs/CHANGELOG.md")!
     static let repo      = URL(string: "https://github.com/dPeluChe/cameraman")!
     static let issues    = URL(string: "https://github.com/dPeluChe/cameraman/issues/new")!
     static let contact   = URL(string: "mailto:support@dpeluche.dev?subject=Cameraman%20Support")!

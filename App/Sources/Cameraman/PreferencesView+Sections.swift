@@ -106,10 +106,8 @@ struct HotkeysPreferencesView: View {
             SettingsSection("Shortcuts",
                             subtitle: "Global — they work even when Cameraman is in the background.") {
                 if viewModel.registeredHotkeys.isEmpty {
-                    Text("No shortcuts registered")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.sm)
+                    CompactEmptyState(icon: "keyboard", title: "Shortcuts are off",
+                                      message: "Choose Enable All to use them.")
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(viewModel.registeredHotkeys.enumerated()), id: \.element.action) { index, hotkey in

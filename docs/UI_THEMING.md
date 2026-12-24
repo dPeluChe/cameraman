@@ -104,7 +104,9 @@ instead of ad-hoc literals so every window/sheet/section looks the same.
 - **`IconHeader(icon:title:subtitle:tint:)`** — leading-icon header for titled AppKit
   windows (Diagnostics, Contact Support) that already have a native title bar.
 - **`EmptyStateView(icon:title:message:action:)`** — icon + title + message + optional
-  CTA. The single canonical empty state.
+  CTA. For a whole pane or window.
+- **`CompactEmptyState(icon:title:message:)`** — the same for a panel or list. Say how to add the first item.
+- **`IconBadge(icon:size:tint:)`** — symbol on a soft accent tile, used by both and by Home and What's New.
 - **`.sectionCard(padding:)`** — `padding + controlBackground + Radius.medium`.
 - **`.modalFrame(_:)`** — fixed frame for a `ModalSize`.
 
