@@ -150,7 +150,7 @@ class StatusBarMenu {
         menu.addItem(NSMenuItem.separator())
 
         // App menu
-        menu.addItem(NSMenuItem(title: "Support Project Studio ♥", action: #selector(openSponsors), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Support Cameraman ♥", action: #selector(openSponsors), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdates), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
 

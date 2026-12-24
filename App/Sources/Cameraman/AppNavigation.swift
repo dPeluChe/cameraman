@@ -20,6 +20,7 @@ struct AppNavigation: View {
     @State private var tagsCandidate: ProjectSummary?
     @State private var tagsText = ""
     @State private var mergeCandidate: ProjectSummary?
+    @ObservedObject private var whatsNew = WhatsNewCenter.shared
     @ObservedObject private var assistant = AssistantChatModel.shared
 
     init(viewModel: AppNavigationViewModel = AppNavigationViewModel()) {
@@ -30,8 +31,9 @@ struct AppNavigation: View {
         splitView
             .task {
                 await Task.yield()
-                await viewModel.loadProjects()
+                await viewModel.loadProjects(force: true)
                 viewModel.startWatchingProjectsDirectory()
+                if viewModel.hasLoaded { whatsNew.showAfterUpdate(isNewUser: viewModel.projects.isEmpty) }
             }
             .onDisappear {
                 viewModel.stopWatchingProjectsDirectory()
@@ -65,6 +67,10 @@ struct AppNavigation: View {
     private var splitView: some View {
         projectAlerts(for: splitViewBase)
             .frame(minWidth: 1080, minHeight: 720)
+            .sheet(isPresented: Binding(get: { !whatsNew.notes.isEmpty && mergeCandidate == nil },
+                                        set: { if !$0 { whatsNew.dismiss() } })) {
+                WhatsNewView(notes: whatsNew.notes)
+            }
             .sheet(item: $mergeCandidate) { source in
                 MergeProjectSheet(
                     source: source,
@@ -236,6 +242,9 @@ struct AppNavigation: View {
 
     private var sidebar: some View {
         List(selection: $viewModel.selectedItem) {
+            Label("Home", systemImage: "house")
+                .tag(AppNavigationItem.home)
+
             Section("Capture") {
                 Button {
                     openWindow(id: WindowID.recordingControls)
@@ -252,12 +261,13 @@ struct AppNavigation: View {
 
                 // Project list or grid
                 if viewModel.filteredProjects.isEmpty {
-                    Text(viewModel.searchText.isEmpty && viewModel.selectedTagFilter == nil
-                         ? "No projects yet"
-                         : "No matching projects")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 20)
+                    if viewModel.searchText.isEmpty && viewModel.selectedTagFilter == nil {
+                        CompactEmptyState(icon: "film.stack", title: "No projects yet",
+                                          message: "Your recordings will appear here.")
+                    } else {
+                        CompactEmptyState(icon: "magnifyingglass", title: "No matching projects",
+                                          message: "Try another name or tag.")
+                    }
                 } else {
                     switch viewModel.libraryLayout {
                     case .list:
@@ -286,24 +296,22 @@ struct AppNavigation: View {
             }
         }
         .sidebarGlassBackground()
-        .navigationTitle("Project Studio")
+        .navigationTitle("Cameraman")
     }
 
     @ViewBuilder
     private var detail: some View {
         switch viewModel.selectedItem {
-        case .recording:
-            EmptyStateView(
-                icon: "rectangle.split.3x1",
-                title: "No recording selected",
-                message: "Start a new recording from the toolbar or sidebar."
-            ) {
-                Button("Open Recording Controls") {
-                    openWindow(id: WindowID.recordingControls)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-            }
+        case .home:
+            HomeView(
+                projects: viewModel.recentProjects,
+                hasLoaded: viewModel.hasLoaded,
+                onRecord: { openWindow(id: WindowID.recordingControls) },
+                onNewProject: { Task { await viewModel.createEmptyProject() } },
+                onImport: { Task { await viewModel.importProjectBundle() } },
+                onOpen: { viewModel.selectedItem = .project($0) },
+                contextMenu: { projectContextMenu(for: $0) }
+            )
         case .project(let projectId):
             Group {
                 if let project = viewModel.project(for: projectId) {
@@ -311,8 +319,10 @@ struct AppNavigation: View {
                         .id(projectId)
                 } else {
                     ProgressView("Loading project...")
-                        .task {
-                            await viewModel.loadProjects()
+                        .task(id: projectId) {
+                            await viewModel.loadProjects(force: true)
+                            guard !Task.isCancelled, viewModel.selectedItem == .project(projectId) else { return }
+                            if viewModel.project(for: projectId) == nil { viewModel.selectedItem = .home }
                         }
                 }
             }

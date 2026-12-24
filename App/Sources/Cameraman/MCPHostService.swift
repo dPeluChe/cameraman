@@ -20,7 +20,12 @@ final class MCPHostService: ObservableObject {
     static let defaultPort: UInt16 = 8765
 
     private static let enabledKey = "mcp.host.enabled"
-    private static let keychainService = "dev.dpeluche.CameramanApp.mcp"
+    /// A Debug build has another signature: sharing the item made macOS ask for the password in the release app.
+    #if DEBUG
+    nonisolated private static let keychainService = "dev.dpeluche.CameramanApp.mcp.debug"
+    #else
+    nonisolated private static let keychainService = "dev.dpeluche.CameramanApp.mcp"
+    #endif
 
     @Published private(set) var state: State = .stopped
     /// Empty until the server first starts, so the Keychain is untouched while the feature is off.
@@ -58,27 +63,48 @@ final class MCPHostService: ObservableObject {
         return endpoint.flatMap(URL.init(string:)).map { ($0, token) }
     }
 
+    private var isWanted: Bool { isEnabled || assistantNeedsIt }
+
     func start() async {
-        if let starting { return await starting.value }
-        guard http == nil else { return }
-        let task = Task { await bind() }
+        if let starting {
+            await starting.value
+            // That bind may have ended because it was turned off, or the token changed, before this call.
+            if state == .stopped && isWanted { await start() }
+            return
+        }
+        guard http == nil, isWanted else { return }
+        let task = Task {
+            await bind()
+            starting = nil
+        }
         starting = task
         await task.value
-        starting = nil
     }
 
     private func bind() async {
-        if token.isEmpty { token = Self.loadOrCreateToken() }
+        state = .stopped
+        if token.isEmpty {
+            // Off the main thread: macOS may ask for permission, and the library must load meanwhile.
+            let stored = await Task.detached { Self.loadOrCreateToken() }.value
+            if token.isEmpty { token = stored ?? "" }
+        }
+        guard isWanted else { return }
+        guard !token.isEmpty else {
+            state = .failed("Cameraman could not read its connection key from the Keychain. Try again and choose Always Allow.")
+            return
+        }
         let port = Self.defaultPort
-        let server = MCPHTTPServer(server: Self.makeServer(), token: token, port: port)
+        let boundToken = token
+        let server = MCPHTTPServer(server: Self.makeServer(), token: boundToken, port: port)
         do {
             let bound = try await server.start()
-            // Turned off while the listener was coming up.
-            guard isEnabled || assistantNeedsIt else { server.stop(); return }
+            // Turned off, or given a new token, while the listener was coming up.
+            guard isWanted, token == boundToken else { server.stop(); return }
             http = server
             state = .running(port: bound)
             LogInfo(.ui, "[MCP] in-app server listening on 127.0.0.1:\(bound)")
         } catch {
+            guard isWanted else { return }
             // No silent fallback to another port: it would break every pasted client config.
             state = .failed("Port \(port) is unavailable. Close what is using it and turn this on again.")
             LogError(.ui, "[MCP] could not listen on port \(port): \(error)")
@@ -102,16 +128,17 @@ final class MCPHostService: ObservableObject {
     }
 
     /// New token invalidates every client config; restart so the listener uses it.
-    func regenerateToken() {
-        let wasRunning = http != nil
+    func regenerateToken() async {
+        if let starting { await starting.value }
+        token = await Task.detached { Self.storeNewToken() }.value
         stop()
-        token = Self.storeNewToken()
-        if wasRunning { Task { await start() } }
+        await start()
     }
 
     // MARK: - Keychain
 
-    private static func loadOrCreateToken() -> String {
+    /// Nil when macOS or the user refuses. A new token then would break every client already connected.
+    nonisolated private static func loadOrCreateToken() -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
@@ -119,14 +146,18 @@ final class MCPHostService: ObservableObject {
             kSecReturnData as String: true,
         ]
         var item: CFTypeRef?
-        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-           let data = item as? Data, let value = String(data: data, encoding: .utf8) {
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let data = item as? Data, let value = String(data: data, encoding: .utf8) {
             return value
+        }
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            LogError(.ui, "[MCP] could not read token from Keychain (\(status))")
+            return nil
         }
         return storeNewToken()
     }
 
-    private static func storeNewToken() -> String {
+    nonisolated private static func storeNewToken() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         let value = bytes.map { String(format: "%02x", $0) }.joined()

@@ -123,7 +123,7 @@ struct IntegrationsPreferencesView: View {
                 HStack {
                     caption("Treat the token like a password: anyone with it can edit your projects. Keep Cameraman open while the client works.")
                     Spacer()
-                    Button("Regenerate token") { host.regenerateToken() }.controlSize(.small)
+                    Button("Regenerate token") { Task { await host.regenerateToken() } }.controlSize(.small)
                 }
             } else {
                 caption("Turn on step 1 to see the setup for \(selectedClient.rawValue).")

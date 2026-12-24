@@ -94,11 +94,13 @@ struct ProjectGridView<ContextMenu: View>: View {
 struct ProjectSummaryCard: View {
     let project: ProjectSummary
     let isSelected: Bool
+    var thumbnailHeight: CGFloat = 84
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ProjectThumbnailView(thumbnailPath: project.thumbnailPath)
-                .frame(height: 84)
+            Color.clear
+                .frame(height: thumbnailHeight)
+                .overlay { ProjectThumbnailView(thumbnailPath: project.thumbnailPath) }
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             Text(project.name)

@@ -166,10 +166,8 @@ struct EmptyStateView<Action: View>: View {
 
     var body: some View {
         VStack(spacing: Spacing.md) {
-            Image(systemName: icon)
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
-            Text(title).font(.headline)
+            IconBadge(icon: icon, size: 72)
+            Text(title).font(.title3.weight(.semibold))
             if let message {
                 Text(message)
                     .font(.callout)
@@ -180,5 +178,48 @@ struct EmptyStateView<Action: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(Spacing.xl)
+    }
+}
+
+/// SF Symbol on a soft accent tile. Marks empty states, Home actions and release notes.
+struct IconBadge: View {
+    let icon: String
+    var size: CGFloat = 40
+    var tint: Color = .accentColor
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: size * 0.42, weight: .medium))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(
+                LinearGradient(colors: [tint.opacity(0.24), tint.opacity(0.08)], startPoint: .top, endPoint: .bottom),
+                in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// Empty state for a panel or list: small badge, what is missing and how to add it.
+struct CompactEmptyState: View {
+    let icon: String
+    let title: String
+    var message: String?
+
+    var body: some View {
+        VStack(spacing: Spacing.xs) {
+            IconBadge(icon: icon, size: 32)
+                .padding(.bottom, Spacing.xs)
+            Text(title).font(.caption.weight(.semibold))
+            if let message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.md)
     }
 }

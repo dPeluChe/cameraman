@@ -79,6 +79,8 @@ struct CameramanApp: App {
                     NSWorkspace.shared.open(AppLinks.repo)
                 }
 
+                WhatsNewMenuItem()
+
                 Button("Check for Updates...") {
                     AppUpdater.shared.checkForUpdates(userInitiated: true)
                 }

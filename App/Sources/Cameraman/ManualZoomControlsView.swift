@@ -78,20 +78,8 @@ struct ManualZoomControlsView: View {
 
             // Keyframe list
             if manualKeyframes.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "scope")
-                        .font(.title2)
-                        .foregroundColor(.orange.opacity(0.6))
-                    Text("No zoom keyframes yet")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Text("Use \"Add at Playhead\" or enable click-to-focus to create your first keyframe.")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                CompactEmptyState(icon: "scope", title: "No zoom keyframes yet",
+                                  message: "Use \"Add at Playhead\" or turn on click-to-focus.")
             } else {
                 Divider()
                 ScrollView {

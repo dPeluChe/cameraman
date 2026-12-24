@@ -49,11 +49,9 @@ struct TelemetryControlsView: View {
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
             } else {
-                Text("No telemetry data available")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                CompactEmptyState(icon: "cursorarrow.motionlines", title: "No cursor data",
+                                  message: "This project was made without a screen recording.")
                     .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
             }
         }
         .background(
