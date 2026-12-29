@@ -62,13 +62,20 @@ final class CameraWriterFailureTests: XCTestCase {
         XCTAssertFalse(health.observe(status: .writing, error: nil), "A failed track stays failed")
     }
 
-    func testRealWriterWithoutInputsFailsAndIsDetected() throws {
-        let url = tempDir.appendingPathComponent("camera.mov")
+    func testRealWriterToMissingDirectoryFailsAndIsDetected() throws {
+        // The parent directory is never created, so startWriting() fails deterministically
+        // (a writer with no inputs may start fine on macOS 15).
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nonexistent-\(UUID().uuidString)")
+            .appendingPathComponent("camera.mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
-        XCTAssertFalse(writer.startWriting(), "A writer with no inputs cannot start")
+        XCTAssertFalse(writer.startWriting(), "A writer to a missing directory cannot start")
+        XCTAssertEqual(writer.status, .failed)
+        XCTAssertNotNil(writer.error)
         let health = CameraWriterHealth()
         XCTAssertFalse(health.observe(status: writer.status, error: writer.error))
         XCTAssertTrue(health.hasFailed)
+        XCTAssertNotNil(health.failureReason)
     }
 
     // MARK: - After finishWriting
