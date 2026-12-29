@@ -57,12 +57,63 @@ jobs:
           swift test --parallel \
             --filter '^EngineKitTests\.(TranscriptTimelineTests|AnimationEngineTests|CanvasLayoutTests|CaptionsManagerTests|DwellDetectorTests|EditorModelTests|LoggingSystemTests|LoudnessTests|MusicPlacementTests|ExportSubtitlesTests|ContainerMigrationTests|ClaudeCodeBackendTests|ProjectClipNamesTests|ProjectThumbnailTests|OverlayEngineTests|TelemetryParserTests|ZoomPlanFilterTests|ZoomPlanGeneratorTests|ZoomSectionControllerTests|ZoomSuggestionEngineTests|VoiceIsolationTests|MediaConverterTests|FrameGrabTests|VideoOverlayWindowTests|RecordingSafetyTests)/'
 
-  # Note: app-build job (xcodebuild on CameramanApp.xcodeproj) is intentionally
-  # NOT wired here yet because `*.xcodeproj` is currently gitignored. Enable it
-  # once the Xcode project file is tracked or replaced with XcodeGen/Tuist.
-  #
-  # When ready, the job runs on macos-15 with latest-stable Xcode and does:
-  #   xcodebuild -project CameramanApp/CameramanApp.xcodeproj \
-  #              -scheme CameramanApp -configuration Release \
-  #              -destination 'generic/platform=macOS' \
-  #              CODE_SIGNING_ALLOWED=NO ARCHS=arm64 clean build
+  app-build:
+    name: macOS app build (Release, unsigned)
+    runs-on: macos-15
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      # The "Embed Cameraman MCP server" build phase (scripts/embed-mcp.sh) fails a Release build
+      # unless a universal Vendor/ffmpeg/ffmpeg with a GIF writer exists. The binary is git-ignored,
+      # so build it once and cache it (key follows the build script and the pinned version).
+      - name: Cache bundled ffmpeg
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: Vendor/ffmpeg/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/build-ffmpeg.sh', 'Vendor/ffmpeg/VERSION') }}
+
+      - name: Build ffmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: make ffmpeg
+
+      # Local packages (EngineKit, MCPServer) are resolved by xcodebuild itself.
+      - name: Build CameramanApp (Release, arm64, no signing)
+        run: |
+          xcodebuild -project CameramanApp/CameramanApp.xcodeproj \
+            -scheme CameramanApp -configuration Release \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+
+  app-package:
+    name: App package build
+    runs-on: macos-15
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Resolve packages
+        working-directory: App
+        run: swift package resolve
+
+      # Build only, no `swift test`: the suites in App/Tests/CameramanTests are SwiftUI/AppKit view
+      # tests (e.g. CountdownWindowTests uses NSWindow) that need a WindowServer session, which the
+      # CI runner may not provide reliably. Compiling the tests still catches API breakage.
+      - name: Build (debug, with tests)
+        working-directory: App
+        run: swift build --build-tests
