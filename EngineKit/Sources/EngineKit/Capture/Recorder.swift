@@ -238,21 +238,37 @@ public actor Recorder {
             throw RecorderError.recordingNotStarted
         }
 
+        let cameraTrack = Self.cameraTrack(from: cameraResult)
+        if let warning = cameraTrack.warning {
+            logger.error("Camera track dropped: \(warning)")
+        }
+
         let result = RecordingResult(
             session: session,
             screenVideoPath: screenResult.screenVideoPath,
             systemAudioPath: screenResult.systemAudioPath,
-            cameraVideoPath: cameraResult?.cameraVideoPath,
+            cameraVideoPath: cameraTrack.path,
             micAudioPath: micAudioPath,
             telemetryPath: telemetryPath,
             duration: session.duration,
             syncMetadata: syncMetadata,
             startTime: screenResult.startTime,
             endTime: screenResult.endTime,
-            captureGeometry: session.captureGeometry
+            captureGeometry: session.captureGeometry,
+            cameraWarning: cameraTrack.warning
         )
 
         return result
+    }
+
+    /// Camera path to keep in the project and the warning to show. A failed camera track
+    /// yields no path (so no broken camera.mov enters the project) plus the reason.
+    static func cameraTrack(from result: CameraEngine.RecordingResult?) -> (path: URL?, warning: String?) {
+        guard let result else { return (nil, nil) }
+        if let reason = result.failureReason {
+            return (nil, reason)
+        }
+        return (result.cameraVideoPath, nil)
     }
 
     /// Pause a recording session
