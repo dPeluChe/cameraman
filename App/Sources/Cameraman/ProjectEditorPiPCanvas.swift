@@ -247,3 +247,5 @@ struct CameraPreviewShape: Shape {
             let radius = min(rect.width, rect.height) / 2
             return Path(roundedRect: rect, cornerRadius: radius)
         }
+    }
+}
