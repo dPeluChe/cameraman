@@ -104,12 +104,17 @@ final class CameraDisconnectTests: XCTestCase {
         let center = NotificationCenter()
         let collector = Collector()
         let monitor = makeMonitor(center: center, into: collector)
-        monitor.start(session: AVCaptureSession())
+        // Both sessions must stay alive for the whole test: NotificationCenter does not retain the
+        // observed `object`, so a temporary session could be freed and its address reused by the
+        // "other" session, making the filter match by accident.
+        let monitored = AVCaptureSession()
+        let other = AVCaptureSession()
+        monitor.start(session: monitored)
 
-        center.post(name: AVCaptureSession.runtimeErrorNotification, object: AVCaptureSession(), userInfo: nil)
+        center.post(name: AVCaptureSession.runtimeErrorNotification, object: other, userInfo: nil)
 
         XCTAssertTrue(collector.all.isEmpty)
-        monitor.stop()
+        withExtendedLifetime((monitored, other)) { monitor.stop() }
     }
 
     func testDisconnectOfActiveDeviceFires() {
@@ -126,7 +131,8 @@ final class CameraDisconnectTests: XCTestCase {
         let center = NotificationCenter()
         let collector = Collector()
         let monitor = makeMonitor(deviceID: "cam-A", center: center, into: collector)
-        monitor.start(session: AVCaptureSession())
+        let capture = AVCaptureSession()
+        monitor.start(session: capture)
 
         monitor.handleDisconnect(uniqueID: "cam-B")
         monitor.handleDisconnect(uniqueID: nil)
@@ -135,7 +141,7 @@ final class CameraDisconnectTests: XCTestCase {
 
         XCTAssertTrue(collector.all.isEmpty)
         XCTAssertFalse(monitor.hasFired)
-        monitor.stop()
+        withExtendedLifetime(capture) { monitor.stop() }
     }
 
     func testRepeatedEventsFireOnce() {
