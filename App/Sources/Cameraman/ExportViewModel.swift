@@ -21,7 +21,7 @@ final class ExportViewModel: ObservableObject {
     @Published var outputFilename: String {
         didSet { refreshOutputURL() }
     }
-    @Published private(set) var outputURL: URL
+    @Published var outputURL: URL
     @Published var showFilePicker: Bool = false
     @Published var exportState: ExportState = .notStarted
     @Published var progress: Double = 0
@@ -47,7 +47,7 @@ final class ExportViewModel: ObservableObject {
     var isGIFPreset: Bool { selectedPreset.id.contains("gif") }
     var offersSubtitles: Bool { !project.subtitles.isEmpty }
 
-    private let project: Project
+    let project: Project
     private let projectDirectory: URL
     private let mutedTracks: Set<TimelineTrackKind>
     /// Effective zoom plan as computed by the preview player at the moment the
@@ -59,9 +59,9 @@ final class ExportViewModel: ObservableObject {
     private let stagedCursorPlan: CursorPlan?
     private var exportEngine: ExportEngine?
     private var exportJobId: JobId?
-    private var exportStartTime: Date?
+    var exportStartTime: Date?
     private var progressUpdateTimer: Timer?
-    private var outputDirectory: URL
+    var outputDirectory: URL
 
     enum ExportState {
         case notStarted
@@ -105,85 +105,6 @@ final class ExportViewModel: ObservableObject {
     /// to the view so it can render an inline `.mp4` / `.gif` suffix.
     var fileExtensionForDisplay: String { fileExtension }
 
-    var progressPercentage: Int {
-        Int(progress * 100)
-    }
-
-    var progressColor: Color {
-        switch exportState {
-        case .notStarted:
-            return .secondary
-        case .preparing:
-            return .orange
-        case .exporting:
-            return .blue
-        case .completed:
-            return .green
-        case .failed:
-            return .red
-        }
-    }
-
-    var progressTitle: String {
-        switch exportState {
-        case .notStarted:
-            return "Export"
-        case .preparing:
-            return "Preparing Export..."
-        case .exporting:
-            return "Exporting..."
-        case .completed:
-            return "Export Complete!"
-        case .failed:
-            return "Export Failed"
-        }
-    }
-
-    var progressDescription: String {
-        switch exportState {
-        case .notStarted, .preparing:
-            return "Starting..."
-        case .exporting:
-            return "\(progressPercentage)% complete"
-        case .completed:
-            return "100% - Complete"
-        case .failed:
-            return "Export failed"
-        }
-    }
-
-    var presetSummary: String {
-        guard !isGIFPreset else { return "Up to \(gifMaxSize) px · \(gifFrameRate) fps · no sound" }
-        let output = selectedPreset.output
-        return "\(output.width) × \(output.height) · \(output.fps) fps · \(output.codec == "hevc" ? "HEVC" : "H.264")"
-    }
-
-    var estimatedFileSize: String {
-        selectedPreset.estimatedSizeText(
-            duration: project.timeline.duration,
-            qualityMultiplier: qualityMultiplier
-        ) ?? "—"
-    }
-
-    var estimatedTimeRemaining: String? {
-        guard let startTime = exportStartTime,
-              exportState == .exporting,
-              progress > 0.01 else {
-            return nil
-        }
-
-        let elapsed = Date().timeIntervalSince(startTime)
-        // The first seconds are setup, too noisy to project from.
-        guard elapsed > 3, progress > 0.06 else { return nil }
-        let estimatedTotal = elapsed / progress
-        let remaining = estimatedTotal - elapsed
-
-        if remaining < 60 {
-            return "\(Int(remaining))s remaining"
-        } else {
-            return "\(Int(remaining / 60))m \(Int(remaining.truncatingRemainder(dividingBy: 60)))s remaining"
-        }
-    }
 
     init(
         project: Project,
@@ -389,68 +310,4 @@ final class ExportViewModel: ObservableObject {
         }
     }
 
-    private var fileExtension: String {
-        selectedPreset.id.contains("gif") ? "gif" : "mp4"
-    }
-
-    private var sanitizedOutputBaseName: String {
-        let trimmed = outputFilename.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-
-        let lastPathComponent = (trimmed as NSString).lastPathComponent
-        let lowercased = lastPathComponent.lowercased()
-        if lowercased.hasSuffix(".mp4") || lowercased.hasSuffix(".gif") {
-            return (lastPathComponent as NSString).deletingPathExtension
-        }
-
-        return lastPathComponent
-    }
-
-    private func refreshOutputURL() {
-        guard !sanitizedOutputBaseName.isEmpty else {
-            outputURL = outputDirectory
-            return
-        }
-
-        outputURL = outputDirectory.appendingPathComponent(resolvedOutputFilename)
-    }
-
-    private func finalizeExport(tempURL: URL) {
-        let destinationURL = outputURL
-        LogInfo(.export, "Saving final export from temporary file: \(tempURL.path)")
-        LogInfo(.export, "Final export destination: \(destinationURL.path)")
-
-        let didStartAccess = outputDirectory.startAccessingSecurityScopedResource()
-        LogInfo(.export, "Security scoped access for export folder: \(didStartAccess ? "granted" : "not required")")
-
-        defer {
-            if didStartAccess {
-                outputDirectory.stopAccessingSecurityScopedResource()
-            }
-        }
-
-        do {
-            let fileManager = FileManager.default
-            try fileManager.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-
-            if tempURL.standardizedFileURL != destinationURL.standardizedFileURL {
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try fileManager.removeItem(at: destinationURL)
-                }
-                try fileManager.copyItem(at: tempURL, to: destinationURL)
-            }
-
-            exportState = .completed
-            progress = 1.0
-            progressMessage = "Export complete."
-            exportResult = destinationURL
-            showSuccessAlert = true
-            LogInfo(.export, "Export saved to final destination: \(destinationURL.path)")
-        } catch {
-            exportState = .failed
-            progressMessage = "Export failed while saving file."
-            errorMessage = "Failed to save export: \(error.localizedDescription)"
-            LogError(.export, "Failed to save final export to \(destinationURL.path): \(error.localizedDescription)")
-        }
-    }
 }

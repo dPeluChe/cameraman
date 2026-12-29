@@ -13,7 +13,7 @@ import SwiftUI
 /// UI-friendly wrapper around EditorModel actor.
 @MainActor
 final class ProjectEditor: ObservableObject {
-    private let editorModel: EditorModel
+    let editorModel: EditorModel
     @Published var project: Project
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
@@ -143,31 +143,6 @@ final class ProjectEditor: ObservableObject {
         }
     }
 
-    /// Import a video as a clip on its own new video track (one undo step).
-    func importVideoClip(path: String, duration: TimeInterval, at timelineIn: TimeInterval, trackName: String = "") async -> EditorResult {
-        await performEdit {
-            await self.editorModel.importVideoClip(path: path, duration: duration, at: timelineIn, trackName: trackName)
-        }
-    }
-
-    /// Import an audio file as a clip on its own new audio track (one undo step).
-    func importAudioClip(path: String, duration: TimeInterval, at timelineIn: TimeInterval, trackName: String = "Voiceover") async -> EditorResult {
-        await performEdit {
-            await self.editorModel.importAudioClip(path: path, duration: duration, at: timelineIn, trackName: trackName)
-        }
-    }
-
-    func addMusic(_ pieces: [RenderedMusic], at start: TimeInterval) async -> EditorResult {
-        await performEdit { await self.editorModel.addMusic(pieces, at: start) }
-    }
-
-    func replaceMusic(clipId: String, inTrackId trackId: UUID, with music: RenderedMusic) async -> EditorResult {
-        await performEdit { await self.editorModel.replaceMusic(clipId: clipId, inTrackId: trackId, with: music) }
-    }
-
-    func swapMusicWithPrevious(clipId: String, inTrackId trackId: UUID, in directory: URL) async -> EditorResult {
-        await performEdit { await self.editorModel.swapMusicWithPrevious(clipId: clipId, inTrackId: trackId, in: directory) }
-    }
 
     /// True while the mic's clean copy is being made.
     @Published private(set) var isIsolatingVoice = false
@@ -188,79 +163,6 @@ final class ProjectEditor: ObservableObject {
         return await performEdit { await self.editorModel.setMicVoiceIsolation(on) }
     }
 
-    func setTrackDucking(trackId: UUID, level: Double) async -> EditorResult {
-        await performEdit { await self.editorModel.setTrackDucking(trackId: trackId, level: level) }
-    }
-
-    /// Update a clip on a timeline track — move, trim (via content), reposition.
-    func updateClip(
-        clipId: String,
-        inTrackId trackId: UUID,
-        timelineIn: TimeInterval? = nil,
-        volume: Double? = nil,
-        position: Project.MediaPosition? = nil,
-        content: Project.ClipContent? = nil
-    ) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.updateClip(
-                clipId: clipId,
-                inTrackId: trackId,
-                timelineIn: timelineIn,
-                volume: volume,
-                position: position,
-                content: content
-            )
-        }
-    }
-
-    /// Split a clip on a timeline track at a timeline position (one undo step).
-    func splitClip(clipId: String, inTrackId trackId: UUID, at timelineTime: TimeInterval) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.splitClip(clipId: clipId, inTrackId: trackId, at: timelineTime)
-        }
-    }
-
-    /// Add a per-clip effect (color filter, blur, audio pitch) — one undo step.
-    func addAdjustment(_ adjustment: Project.Adjustment, toClipId clipId: String, inTrackId trackId: UUID) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.addAdjustment(adjustment, toClipId: clipId, inTrackId: trackId)
-        }
-    }
-
-    /// Update a clip effect's value (e.g. slider drag) by its id.
-    func updateAdjustment(_ adjustment: Project.Adjustment, inClipId clipId: String, trackId: UUID) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.updateAdjustment(adjustment, inClipId: clipId, trackId: trackId)
-        }
-    }
-
-    /// Remove a clip effect by its id.
-    func removeAdjustment(_ id: UUID, fromClipId clipId: String, inTrackId trackId: UUID) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.removeAdjustment(id, fromClipId: clipId, inTrackId: trackId)
-        }
-    }
-
-    /// Reorder a video track among its siblings (also changes compositing z-order).
-    func moveVideoTrack(trackId: UUID, up: Bool) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.moveVideoTrack(trackId: trackId, up: up)
-        }
-    }
-
-    /// Mute/unmute a timeline track (persists in the project, unlike UI-only mutes).
-    func setTrackMuted(trackId: UUID, muted: Bool) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.setTrackMuted(trackId: trackId, muted: muted)
-        }
-    }
-
-    /// Remove a clip from a timeline track.
-    func removeClip(clipId: String, fromTrackId trackId: UUID) async -> EditorResult {
-        await performEdit {
-            await self.editorModel.removeClip(clipId: clipId, fromTrackId: trackId)
-        }
-    }
 
     func delete(segmentId: String) async -> EditorResult {
         await performEdit { await self.editorModel.delete(segmentId: segmentId) }
@@ -272,7 +174,7 @@ final class ProjectEditor: ObservableObject {
 
     /// Snapshot current project, run an EditorModel operation, then propagate the
     /// result + undo snapshot. Centralizes the trim/split/add/delete pattern.
-    private func performEdit(_ op: () async -> EditorResult) async -> EditorResult {
+    func performEdit(_ op: () async -> EditorResult) async -> EditorResult {
         // Keyboard shortcuts and menu commands reach here even though the overlay blocks the mouse.
         guard !isFrozen else { return .failure(.invalidClipContent(reason: "An AI agent is editing this project")) }
         let previousProject = project
@@ -397,15 +299,5 @@ final class ProjectEditor: ObservableObject {
         }
         redoStack.removeAll()
         updateHistoryState()
-    }
-}
-
-/// Range selection for timeline editing.
-struct RangeSelection: Equatable {
-    let startTime: TimeInterval
-    let endTime: TimeInterval
-
-    var duration: TimeInterval {
-        max(0, endTime - startTime)
     }
 }

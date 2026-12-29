@@ -19,10 +19,10 @@ final class PreviewPlayerViewModel: ObservableObject {
     @Published private(set) var avPlayer: AVPlayer?
     @Published private(set) var aspectRatio: Double = PreviewPlayerViewModel.fallbackAspectRatio
     @Published private(set) var loadError: String?
-    @Published private(set) var currentTime: Double = 0
+    @Published var currentTime: Double = 0
     @Published private(set) var duration: Double = 0
-    @Published private(set) var isPlaying: Bool = false
-    @Published private(set) var isScrubbing: Bool = false
+    @Published var isPlaying: Bool = false
+    @Published var isScrubbing: Bool = false
     @Published private(set) var currentFrame: CGImage?
     @Published var playbackRate: PlaybackRate = .normal {
         didSet {
@@ -50,12 +50,12 @@ final class PreviewPlayerViewModel: ObservableObject {
         didSet { avPlayer?.isMuted = isMuted }
     }
 
-    private static let fallbackAspectRatio: Double = 16.0 / 9.0
-    private var timeObserver: Any?
+    static let fallbackAspectRatio: Double = 16.0 / 9.0
+    var timeObserver: Any?
     /// Each refresh loads telemetry first, which takes a variable time; without this an older refresh
     /// can finish last and put a stale project (old camera shape, old cursor state) back on the engine.
     private var refreshGeneration = 0
-    private var endObserver: NSObjectProtocol?
+    var endObserver: NSObjectProtocol?
     private var cancellables = Set<AnyCancellable>()
     private var projectEdits: AnyCancellable?
     #if DEBUG
@@ -88,21 +88,6 @@ final class PreviewPlayerViewModel: ObservableObject {
     }
 
 
-    enum PlaybackRate: Double, CaseIterable, Identifiable {
-        case half = 0.5
-        case normal = 1.0
-        case double = 2.0
-
-        var id: Double { rawValue }
-
-        var displayName: String {
-            switch self {
-            case .half: return "0.5x"
-            case .normal: return "1x"
-            case .double: return "2x"
-            }
-        }
-    }
 
     func load(project: Project?, projectDirectory: URL?) {
         // Defer the entire body to a fresh Task so @Published mutations don't
@@ -187,7 +172,7 @@ final class PreviewPlayerViewModel: ObservableObject {
 
 
     #if DEBUG
-    private func watchPlaybackState() {
+    func watchPlaybackState() {
         playbackDiagnostics.removeAll()
         guard let player = avPlayer else { return }
         player.publisher(for: \.timeControlStatus).sink { [weak player] status in
@@ -299,138 +284,6 @@ final class PreviewPlayerViewModel: ObservableObject {
         lastMuteState = nil
     }
 
-    func togglePlayPause() {
-        guard let player = avPlayer else { return }
-
-        if isPlaying {
-            player.pause()
-            isPlaying = false
-        } else {
-            // If at end of video, restart from beginning
-            if duration > 0 && currentTime >= duration - 0.1 {
-                player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-                currentTime = 0
-            }
-            player.rate = Float(playbackRate.rawValue)
-            isPlaying = true
-        }
-    }
-
-    func stopPlayback() {
-        guard let player = avPlayer else {
-            currentTime = 0
-            isPlaying = false
-            return
-        }
-
-        player.pause()
-        player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-        currentTime = 0
-        isPlaying = false
-    }
-
-    func seek(to seconds: Double) {
-        let clamped = clampTime(seconds)
-        currentTime = clamped
-
-        guard let player = avPlayer else { return }
-
-        let cmTime = CMTime(seconds: clamped, preferredTimescale: 600)
-        player.seek(to: cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
-    }
-
-    func setScrubbing(_ scrubbing: Bool) {
-        isScrubbing = scrubbing
-        if scrubbing {
-            avPlayer?.pause()
-        } else if isPlaying {
-            avPlayer?.rate = Float(playbackRate.rawValue)
-        }
-    }
-
-    // MARK: - Player Observers
-
-    private func setupPlayerObservers() {
-        guard let player = avPlayer else { return }
-        #if DEBUG
-        watchPlaybackState()
-        #endif
-
-        // Periodic time observer for scrubber updates
-        let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            Task { @MainActor [weak self] in
-                guard let self = self, !self.isScrubbing else { return }
-                self.currentTime = time.seconds
-            }
-        }
-
-        // End-of-playback observer
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: player.currentItem,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.isPlaying = false
-                self?.currentTime = self?.duration ?? 0
-            }
-        }
-    }
-
-    private func removePlayerObservers() {
-        if let observer = timeObserver, let player = avPlayer {
-            player.removeTimeObserver(observer)
-        }
-        timeObserver = nil
-
-        if let observer = endObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        endObserver = nil
-    }
-
-    // MARK: - Helpers
-
-    var formattedCurrentTime: String {
-        Self.formatTime(currentTime)
-    }
-
-    var formattedDuration: String {
-        Self.formatTime(duration)
-    }
-
-    static func formatTime(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-        let totalSeconds = Int(seconds.rounded(.down))
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let remainingSeconds = totalSeconds % 60
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, remainingSeconds)
-        }
-        return String(format: "%d:%02d", minutes, remainingSeconds)
-    }
-
-    func updateDuration(_ newDuration: Double) {
-        let clamped = max(0, newDuration)
-        duration = clamped
-        if currentTime > clamped {
-            currentTime = clamped
-        }
-    }
-
-    static func aspectRatio(for project: Project) -> Double {
-        let width = Double(project.canvas.format.w)
-        let height = Double(project.canvas.format.h)
-        guard width > 0, height > 0 else { return fallbackAspectRatio }
-        return width / height
-    }
-
-    private func clampTime(_ seconds: Double) -> Double {
-        guard duration > 0 else { return max(0, seconds) }
-        return min(max(0, seconds), duration)
-    }
 
     // MARK: - Audio Mix
 
