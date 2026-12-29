@@ -22,6 +22,7 @@ El `index.html` en esta carpeta es el landing legacy de GitHub Pages (superseded
 | Archivo | Contenido |
 |---------|-----------|
 | [DEV_ONBOARDING.md](DEV_ONBOARDING.md) | **Empieza aquí** — arquitectura, setup, patrones clave |
+| [CONVENTIONS.md](CONVENTIONS.md) | Convenciones de código: tamaño de archivos, concurrencia, captura, tests y flujo de PR |
 | [RELEASE.md](RELEASE.md) | Proceso de release: `make release`, preparación y fallos |
 | [CHANGELOG.md](CHANGELOG.md) | Historial de versiones |
 | [TASK_TODO.md](TASK_TODO.md) | Backlog de tareas pendientes |
