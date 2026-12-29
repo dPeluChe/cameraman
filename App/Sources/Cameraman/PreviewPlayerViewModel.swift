@@ -20,7 +20,7 @@ final class PreviewPlayerViewModel: ObservableObject {
     @Published private(set) var aspectRatio: Double = PreviewPlayerViewModel.fallbackAspectRatio
     @Published private(set) var loadError: String?
     @Published var currentTime: Double = 0
-    @Published private(set) var duration: Double = 0
+    @Published var duration: Double = 0
     @Published var isPlaying: Bool = false
     @Published var isScrubbing: Bool = false
     @Published private(set) var currentFrame: CGImage?

@@ -21,7 +21,7 @@ struct AppNavigation: View {
     @State var tagsText = ""
     @State var mergeCandidate: ProjectSummary?
     @ObservedObject private var whatsNew = WhatsNewCenter.shared
-    @ObservedObject private var assistant = AssistantChatModel.shared
+    @ObservedObject var assistant = AssistantChatModel.shared
 
     init(viewModel: AppNavigationViewModel = AppNavigationViewModel()) {
         _viewModel = StateObject(wrappedValue: viewModel)
