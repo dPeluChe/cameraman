@@ -11,17 +11,17 @@ import EngineKit
 
 @MainActor
 struct AppNavigation: View {
-    @StateObject private var viewModel: AppNavigationViewModel
-    @Environment(\.openWindow) private var openWindow
-    @State private var showHelpPopover = false
-    @State private var renameCandidate: ProjectSummary?
-    @State private var deleteCandidate: ProjectSummary?
-    @State private var renameText = ""
-    @State private var tagsCandidate: ProjectSummary?
-    @State private var tagsText = ""
-    @State private var mergeCandidate: ProjectSummary?
+    @StateObject var viewModel: AppNavigationViewModel
+    @Environment(\.openWindow) var openWindow
+    @State var showHelpPopover = false
+    @State var renameCandidate: ProjectSummary?
+    @State var deleteCandidate: ProjectSummary?
+    @State var renameText = ""
+    @State var tagsCandidate: ProjectSummary?
+    @State var tagsText = ""
+    @State var mergeCandidate: ProjectSummary?
     @ObservedObject private var whatsNew = WhatsNewCenter.shared
-    @ObservedObject private var assistant = AssistantChatModel.shared
+    @ObservedObject var assistant = AssistantChatModel.shared
 
     init(viewModel: AppNavigationViewModel = AppNavigationViewModel()) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -106,139 +106,6 @@ struct AppNavigation: View {
         }
     }
 
-    private func projectAlerts(for view: some View) -> some View {
-        view
-            .alert("Rename Project", isPresented: renameAlertBinding, presenting: renameCandidate) { project in
-                TextField("Project name", text: $renameText)
-
-                Button("Save") {
-                    // Capture before the Task runs: dismissing the alert resets
-                    // renameText to "" and the async read would see the empty value.
-                    let newName = renameText
-                    Task {
-                        await viewModel.renameProject(projectId: project.projectId, to: newName)
-                    }
-                }
-                .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Enter a new name for the project.")
-            }
-            .alert("Edit Tags", isPresented: tagsAlertBinding, presenting: tagsCandidate) { project in
-                TextField("Tags (comma separated)", text: $tagsText)
-
-                Button("Save") {
-                    let tags = AppNavigationViewModel.parseTagsInput(tagsText)
-                    Task {
-                        await viewModel.setTags(projectId: project.projectId, tags: tags)
-                    }
-                }
-
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Add tags separated by commas. Leave empty to clear tags.")
-            }
-            .alert("Delete Project", isPresented: deleteAlertBinding, presenting: deleteCandidate) { project in
-                Button("Delete", role: .destructive) {
-                    Task {
-                        await viewModel.deleteProject(projectId: project.projectId)
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { project in
-                Text("\"\(project.name)\" and its files will move to the Trash. To get it back, use Put Back in Finder.")
-            }
-            .alert("Project Library Error", isPresented: Binding(get: {
-                viewModel.loadErrorMessage != nil
-            }, set: { newValue in
-                if !newValue {
-                    viewModel.clearError()
-                }
-            })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(viewModel.loadErrorMessage ?? "Unknown error.")
-            }
-            .alert("Import Notes", isPresented: Binding(get: {
-                viewModel.importNotesMessage != nil
-            }, set: { newValue in
-                if !newValue {
-                    viewModel.clearImportNotes()
-                }
-            })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(viewModel.importNotesMessage ?? "")
-            }
-    }
-
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .automatic) {
-            Button {
-                assistant.isPresented.toggle()
-            } label: {
-                Label("Assistant", systemImage: "sparkles")
-            }
-            .help("Assistant (⌘J)")
-        }
-
-        ToolbarItem(placement: .automatic) {
-            Button {
-                Task {
-                    await viewModel.loadProjects()
-                }
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-        }
-
-        ToolbarItem(placement: .automatic) {
-            Menu {
-                Button {
-                    openWindow(id: WindowID.recordingControls)
-                } label: {
-                    Label("New Recording...", systemImage: "record.circle")
-                }
-                Button {
-                    Task { await viewModel.createEmptyProject() }
-                } label: {
-                    Label("New Empty Project", systemImage: "rectangle.dashed")
-                }
-                Divider()
-                Button {
-                    Task { await viewModel.importProjectBundle() }
-                } label: {
-                    Label("Import Project...", systemImage: "square.and.arrow.down")
-                }
-            } label: {
-                Label("New Project", systemImage: "plus")
-            }
-        }
-
-        ToolbarItem(placement: .automatic) {
-            Button {
-                showHelpPopover = true
-            } label: {
-                Label("About", systemImage: "questionmark.circle")
-            }
-            .popover(isPresented: $showHelpPopover, arrowEdge: .bottom) {
-                HelpPopoverView()
-            }
-        }
-
-        ToolbarItem(placement: .automatic) {
-            Button {
-                viewModel.toggleLibraryLayout()
-            } label: {
-                Label(
-                    viewModel.libraryLayout == .list ? "Grid View" : "List View",
-                    systemImage: viewModel.libraryLayout == .list ? "square.grid.2x2" : "list.bullet"
-                )
-            }
-        }
-    }
 
     private var sidebar: some View {
         List(selection: $viewModel.selectedItem) {
@@ -329,77 +196,3 @@ struct AppNavigation: View {
         }
     }
 }
-
-private extension AppNavigation {
-    @ViewBuilder
-    func projectContextMenu(for project: ProjectSummary) -> some View {
-        Button("Open") {
-            viewModel.selectedItem = .project(project.projectId)
-        }
-
-        Button("Rename") {
-            renameCandidate = project
-            renameText = project.name
-        }
-
-        Button("Edit Tags") {
-            tagsCandidate = project
-            tagsText = project.tags.joined(separator: ", ")
-        }
-
-        Button("Duplicate") {
-            Task { await viewModel.duplicateProject(projectId: project.projectId) }
-        }
-
-        Button("Merge Into New Project...") {
-            mergeCandidate = project
-        }
-        .disabled(viewModel.projects.count < 2)
-
-        Button("Export Bundle...") {
-            Task { await viewModel.exportProjectBundle(projectId: project.projectId) }
-        }
-
-        Divider()
-
-        Button("Delete", role: .destructive) {
-            deleteCandidate = project
-        }
-    }
-
-    var renameAlertBinding: Binding<Bool> {
-        Binding(
-            get: { renameCandidate != nil },
-            set: { newValue in
-                if !newValue {
-                    renameCandidate = nil
-                    renameText = ""
-                }
-            }
-        )
-    }
-
-    var deleteAlertBinding: Binding<Bool> {
-        Binding(
-            get: { deleteCandidate != nil },
-            set: { newValue in
-                if !newValue {
-                    deleteCandidate = nil
-                }
-            }
-        )
-    }
-
-    var tagsAlertBinding: Binding<Bool> {
-        Binding(
-            get: { tagsCandidate != nil },
-            set: { newValue in
-                if !newValue {
-                    tagsCandidate = nil
-                    tagsText = ""
-                }
-            }
-        )
-    }
-}
-
