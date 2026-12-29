@@ -22,6 +22,8 @@ class RecordingControlViewModel: ObservableObject {
     @Published var isPaused = false
     @Published var elapsedTime = "00:00"
     @Published var statusText = "Ready to record"
+    /// Set when the camera drops mid-recording; the screen keeps recording. Cleared on the next start.
+    @Published var cameraInterruptionNotice: String?
     @Published var includeCamera = true
     @Published var includeMicrophone = true
     @Published var includeSystemAudio = true
@@ -65,6 +67,7 @@ class RecordingControlViewModel: ObservableObject {
     private var recordingIndicator: RecordingIndicatorWindow?
     private var annotations: LiveAnnotationController?
     private var streamStopObserver: NSObjectProtocol?
+    var cameraInterruptionObserver: NSObjectProtocol?
     /// The Stop button and the stream-stopped notice can race; only one may finalize.
     private var isStopping = false
 
@@ -82,6 +85,7 @@ class RecordingControlViewModel: ObservableObject {
 
     deinit {
         if let observer = streamStopObserver { NotificationCenter.default.removeObserver(observer) }
+        if let observer = cameraInterruptionObserver { NotificationCenter.default.removeObserver(observer) }
         deviceObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
@@ -312,6 +316,7 @@ class RecordingControlViewModel: ObservableObject {
             statusText = "Recording..."
             isRecording = true
             observeStreamStop()
+            observeCameraInterruption()
 
             if debugLoggingEnabled { LogDebug(.capture, "Recording indicator shown") }
 
@@ -364,6 +369,8 @@ class RecordingControlViewModel: ObservableObject {
             streamStopObserver = nil
         }
 
+        removeCameraInterruptionObserver()
+
         statusText = "Stopping recording..."
 
         // Stop timer
@@ -405,6 +412,8 @@ class RecordingControlViewModel: ObservableObject {
                 statusText = "Screen saved, but the camera wasn't recorded correctly"
                 LogWarning(.capture, "Camera track dropped: \(cameraWarning)")
                 presentCameraFailureAlert()
+            } else if let notice = cameraInterruptionNotice {
+                statusText = "Screen saved. \(notice)"
             }
             if let micPath = result.micAudioPath {
                 LogDebug(.capture, "Mic audio: \(micPath.lastPathComponent)")
