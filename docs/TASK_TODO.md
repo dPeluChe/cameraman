@@ -15,6 +15,28 @@ May 2026 (pre-publication push): ultrawide writer fix, mic overload, telemetry s
 
 ---
 
+## Audit, 25 Dec 2026 `added: 2026-12-26`
+
+> Found by a read-only audit of `ad3e907`: nothing was fixed or run, and lines refer to that day. The export, preview, compositor, AI and most of the UI were not read.
+
+### Recordings that get lost
+
+- [ ] **BUG-14: Pause cannot be resumed** (S to hide, M to build): `resumeRecording` always throws (`EngineKit/Sources/EngineKit/Capture/CaptureEngine.swift:502`), and `pauseRecording` (`:490`) has already stopped the screen. Everything after the pause is lost while the camera and the clock go on. The button is in the main window, the indicator, two menus and a hotkey. Fix: hide it now; later restart the capture and subtract the paused time. Done when: no screen offers a Pause that cannot resume, or a paused and resumed recording has both parts in sync.
+- [ ] **BUG-14: quitting while recording loses the whole recording** (M): `applicationShouldTerminate` (`App/Sources/Cameraman/AppDelegate.swift:59`) saves the editors and never looks at the recorder. The writers (`CaptureSessionManager.swift:251`, `CameraEngine.swift:279`) set no `movieFragmentInterval`, so after a crash the file has no index and should not open (AVFoundation's behavior, not tested here). No case seen. Fix: stop the recording before answering, and write fragments every 10 s or so. Done when: quitting mid-recording leaves a project that opens, a killed process loses seconds, and a long fragmented recording exports.
+- [ ] **BUG-14: microphone on and system audio off, and the voice is missing** (S): `EngineKit/Sources/EngineKit/Store/ProjectStoreHelpers.swift:48-61` and `ProjectStore+Create.swift:43-54` handle the microphone inside `if let systemAudioPath`. The project opens with no voice and no error; the file stays in `Recordings/`. Fix: take that block out in both places. Done when: a test with fake files creates a project with microphone only, and its track is there.
+- [ ] **A failed start blocks recording until the app restarts** (S): `Recorder.swift:93`, `CaptureEngine.swift:308` and `CameraEngine.swift:99` set `currentSession` before steps that can throw, and the screen start (`Recorder.swift:103`) does not clear it. Every later try says "Recording is already in progress". Fix: clear it on every start error. Done when: a test fails one start and the next one works.
+- [ ] **A recording that broke still says "Recording..."** (S): when the encoder fails, `CaptureSessionManager.swift:459-470` stops the stream and sets a flag nobody else reads. `Recorder.swift:193` keeps the real cause, but `:238` says that recording never started. The hotkey (`AppDelegate.swift:155`) marks the menu bar as recording even when the start failed. Fix: post the existing stream-stopped notice, throw the original cause, read the state from the view model. Done when: a test with a failing encoder ends the recording with its real reason.
+
+### Tests
+
+- [ ] **CI does not run the recording and saving suites** (M): `.github/workflows/ci.yml:56-58` picks 25 suites, and none is `Recorder`, `CaptureEngine`, `ProjectStore` or `ProjectLibrary`, where all of the above lives. `testAudioDriftRegression_WithPauseResume` cannot pass, `CameraEngineTests.swift:401` is always skipped, and several `RecorderTests` accept any error with `XCTAssert(true)`. Fix: add tests without hardware for the five bugs, run them in CI, and rewrite or delete the ones that cannot fail. Done when: undoing any of those fixes turns CI red.
+
+### Cost and guardrails
+
+- [ ] **P2-23: `swift test` takes every core** (S): `CLAUDE.md:30-32` gives the command without a limit, and several agents on one Mac compete. Fix: `swift test -j 4`, and `--num-workers 2` with `--parallel`. Done when: the documented commands have the limit.
+- [ ] **`main` has no required check** (S, optional): a red PR can be merged. Fix: require the CI job in the repo settings. Done when: GitHub refuses that merge.
+- [ ] **Confirm before touching** (S): `createProject` moves the files one by one before it writes `project.json`, so a missing secondary file could leave the screen recording in a folder the library does not show. No case seen. Done when: a test removes one file halfway and the project still appears, or the reason to leave it is written.
+
 ## Release plan — 0.7.x series `added: 2026-10-04`
 
 > Decided 2026-10-04. Updated 2026-11-07: the next release is **0.8.0**; 0.7.x numbers are only for test builds (0.7.2 since 2026-12-24). Mobile is on hold; the focus is the desktop app. The last published release is **v0.6.3 (June)**.
