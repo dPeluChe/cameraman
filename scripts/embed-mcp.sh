@@ -15,9 +15,14 @@ if [ ! -d "$MCP_DIR" ]; then
 fi
 
 # Release ships a universal helper (the app itself is arm64 + x86_64); Debug builds native only.
+# If xcodebuild restricts ARCHS to a single arch (e.g. CI with ARCHS=arm64), build native to match the
+# app: `swift build --arch arm64 --arch x86_64` fails on Xcode 26.3 with the WhisperKit dependency graph.
 ARCH_FLAGS=""
 if [ "${CONFIGURATION:-Debug}" = "Release" ]; then
-    ARCH_FLAGS="--arch arm64 --arch x86_64"
+    BUILD_ARCHS=" ${ARCHS:-arm64 x86_64} "
+    case "$BUILD_ARCHS" in
+        *" arm64 "*) case "$BUILD_ARCHS" in *" x86_64 "*) ARCH_FLAGS="--arch arm64 --arch x86_64" ;; esac ;;
+    esac
 fi
 
 echo "Building cameraman-mcp (release${ARCH_FLAGS:+, universal})…"
