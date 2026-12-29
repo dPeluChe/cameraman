@@ -15,8 +15,8 @@ public actor ThumbnailCache {
     // MARK: - Properties
 
     private var project: Project?
-    private var projectDirectory: String?
-    private let configuration: Configuration
+    var projectDirectory: String?
+    let configuration: Configuration
     /// Keyed by quantized milliseconds (see `bucket(for:)`) so float equality
     /// drift on TimeInterval can't cause ghost misses.
     private var thumbnailCache: [Int: CachedThumbnail] = [:]
@@ -28,12 +28,12 @@ public actor ThumbnailCache {
         Int((time * 1000).rounded())
     }
 
-    private var cacheDirectory: String? {
+    var cacheDirectory: String? {
         guard let projectDir = projectDirectory else { return nil }
         return (projectDir as NSString).appendingPathComponent("cache/thumbnails")
     }
 
-    private var waveformCacheDirectory: String? {
+    var waveformCacheDirectory: String? {
         guard let projectDir = projectDirectory else { return nil }
         return (projectDir as NSString).appendingPathComponent("cache/waveforms")
     }
@@ -252,161 +252,5 @@ public actor ThumbnailCache {
         stats["waveformMemoryBytes"] = waveformCache.values.reduce(0) { $0 + $1.samples.count * MemoryLayout<Float>.size }
         return stats
     }
-
-    // MARK: - Private Generators
-
-    private func generateThumbnail(at time: TimeInterval, for project: Project) async throws -> CachedThumbnail {
-        guard let sources = project.primarySources else {
-            throw CacheError.mediaFileNotFound("No sources found")
-        }
-        let screenPath = sources.screen.path
-
-        guard FileManager.default.fileExists(atPath: screenPath) else {
-            throw CacheError.mediaFileNotFound(screenPath)
-        }
-
-        let asset = AVURLAsset(url: URL(fileURLWithPath: screenPath))
-        let imageGenerator = AVAssetImageGenerator(asset: asset)
-        imageGenerator.appliesPreferredTrackTransform = true
-        imageGenerator.maximumSize = CGSize(
-            width: configuration.thumbnailWidth,
-            height: configuration.thumbnailHeight
-        )
-
-        let cmTime = CMTime(seconds: time, preferredTimescale: 600)
-
-        do {
-            let cgImage = try await FrameGrab.image(imageGenerator, at: cmTime)
-            let imageData = try cgImage.pngData()
-            return CachedThumbnail(time: time, imageData: imageData, width: cgImage.width, height: cgImage.height)
-        } catch {
-            throw CacheError.thumbnailGenerationFailed(error.localizedDescription)
-        }
-    }
-
-    private func generateWaveform(for trackPath: String) async throws -> CachedWaveform {
-        guard FileManager.default.fileExists(atPath: trackPath) else {
-            throw CacheError.mediaFileNotFound(trackPath)
-        }
-
-        let asset = AVURLAsset(url: URL(fileURLWithPath: trackPath))
-
-        do {
-            let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-            guard let audioTrack = audioTracks.first else {
-                throw CacheError.waveformGenerationFailed("No audio track found")
-            }
-
-            let duration = try await asset.load(.duration).seconds
-            let assetReader = try AVAssetReader(asset: asset)
-            let readerOutput = AVAssetReaderTrackOutput(
-                track: audioTrack,
-                outputSettings: [
-                    AVFormatIDKey: kAudioFormatLinearPCM,
-                    AVLinearPCMBitDepthKey: 16,
-                    AVLinearPCMIsBigEndianKey: false,
-                    AVLinearPCMIsFloatKey: false,
-                    AVLinearPCMIsNonInterleaved: false
-                ]
-            )
-            assetReader.add(readerOutput)
-            assetReader.startReading()
-
-            var samples: [Float] = []
-            let targetSampleCount = configuration.waveformResolution
-            let samplesPerChunk = max(1, Int(duration * 44100) / targetSampleCount)
-            var chunkSamples: [Int16] = []
-
-            while let sampleBuffer = readerOutput.copyNextSampleBuffer() {
-                guard let dataBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { continue }
-
-                var totalLength = 0
-                var dataPointer: UnsafeMutablePointer<Int8>?
-                let result = CMBlockBufferGetDataPointer(dataBuffer, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &totalLength, dataPointerOut: &dataPointer)
-
-                guard result == noErr, let pointer = dataPointer else { continue }
-
-                let int16Pointer = pointer.withMemoryRebound(to: Int16.self, capacity: totalLength / 2) { $0 }
-
-                for i in 0..<(totalLength / MemoryLayout<Int16>.size) {
-                    chunkSamples.append(int16Pointer[i])
-
-                    if chunkSamples.count >= samplesPerChunk {
-                        let sumOfSquares = chunkSamples.reduce(0.0) { $0 + Double($1) * Double($1) }
-                        let rms = sqrt(sumOfSquares / Double(chunkSamples.count))
-                        samples.append(Float(rms / Double(Int16.max)))
-                        chunkSamples.removeAll()
-                        if samples.count >= targetSampleCount { break }
-                    }
-                }
-                if samples.count >= targetSampleCount { break }
-            }
-
-            if !chunkSamples.isEmpty && samples.count < targetSampleCount {
-                let sumOfSquares = chunkSamples.reduce(0.0) { $0 + Double($1) * Double($1) }
-                let rms = sqrt(sumOfSquares / Double(chunkSamples.count))
-                samples.append(Float(rms / Double(Int16.max)))
-            }
-
-            if samples.isEmpty { samples = Array(repeating: 0.0, count: targetSampleCount) }
-
-            return CachedWaveform(samples: samples, duration: duration, sampleRate: Double(samples.count) / duration)
-        } catch {
-            throw CacheError.waveformGenerationFailed(error.localizedDescription)
-        }
-    }
-
-    // MARK: - Disk I/O
-
-    private func createCacheDirectories() {
-        guard projectDirectory != nil else { return }
-        if let thumbnailDir = cacheDirectory, !FileManager.default.fileExists(atPath: thumbnailDir) {
-            try? FileManager.default.createDirectory(atPath: thumbnailDir, withIntermediateDirectories: true, attributes: nil)
-        }
-        if configuration.enableWaveformCache, let waveformDir = waveformCacheDirectory, !FileManager.default.fileExists(atPath: waveformDir) {
-            try? FileManager.default.createDirectory(atPath: waveformDir, withIntermediateDirectories: true, attributes: nil)
-        }
-    }
-
-    private func saveThumbnailToDisk(_ thumbnail: CachedThumbnail, at time: TimeInterval) throws {
-        guard let cacheDir = cacheDirectory else { throw CacheError.cacheDirectoryNotAccessible }
-        let filePath = (cacheDir as NSString).appendingPathComponent(String(format: "thumbnail_%.3f.png", time))
-        try thumbnail.imageData.write(to: URL(fileURLWithPath: filePath))
-    }
-
-    private func loadThumbnailFromDisk(at time: TimeInterval) throws -> CachedThumbnail {
-        guard let cacheDir = cacheDirectory else { throw CacheError.cacheDirectoryNotAccessible }
-        let filePath = (cacheDir as NSString).appendingPathComponent(String(format: "thumbnail_%.3f.png", time))
-        guard FileManager.default.fileExists(atPath: filePath) else {
-            throw CacheError.thumbnailGenerationFailed("Thumbnail not found in cache")
-        }
-        let imageData = try Data(contentsOf: URL(fileURLWithPath: filePath))
-        return CachedThumbnail(time: time, imageData: imageData, width: configuration.thumbnailWidth, height: configuration.thumbnailHeight)
-    }
-
-    private func saveWaveformToDisk(_ waveform: CachedWaveform, for trackPath: String) throws {
-        guard let cacheDir = waveformCacheDirectory else { throw CacheError.cacheDirectoryNotAccessible }
-        let fileName = ((trackPath as NSString).lastPathComponent as NSString).deletingPathExtension + "_waveform.json"
-        let filePath = (cacheDir as NSString).appendingPathComponent(fileName)
-        let json: [String: Any] = ["samples": waveform.samples, "duration": waveform.duration, "sampleRate": waveform.sampleRate]
-        let jsonData = try JSONSerialization.data(withJSONObject: json, options: [.withoutEscapingSlashes])
-        try jsonData.write(to: URL(fileURLWithPath: filePath))
-    }
-
-    private func loadWaveformFromDisk(for trackPath: String) throws -> CachedWaveform {
-        guard let cacheDir = waveformCacheDirectory else { throw CacheError.cacheDirectoryNotAccessible }
-        let fileName = ((trackPath as NSString).lastPathComponent as NSString).deletingPathExtension + "_waveform.json"
-        let filePath = (cacheDir as NSString).appendingPathComponent(fileName)
-        guard FileManager.default.fileExists(atPath: filePath) else {
-            throw CacheError.waveformGenerationFailed("Waveform not found in cache")
-        }
-        let jsonData = try Data(contentsOf: URL(fileURLWithPath: filePath))
-        let json = try JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
-        guard let samples = json?["samples"] as? [Float],
-              let duration = json?["duration"] as? TimeInterval,
-              let sampleRate = json?["sampleRate"] as? Double else {
-            throw CacheError.waveformGenerationFailed("Invalid waveform cache data")
-        }
-        return CachedWaveform(samples: samples, duration: duration, sampleRate: sampleRate)
-    }
 }
+
