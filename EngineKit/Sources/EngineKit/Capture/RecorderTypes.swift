@@ -149,6 +149,8 @@ extension Recorder {
         public let endTime: Date
         /// Screen-capture geometry for telemetry mapping (nil for window/app captures).
         public let captureGeometry: CaptureGeometry?
+        /// Set when the camera track failed and was left out; the screen recording is still saved.
+        public let cameraWarning: String?
 
         public init(
             session: RecordingSession,
@@ -161,7 +163,8 @@ extension Recorder {
             syncMetadata: SyncMetadata,
             startTime: Date,
             endTime: Date,
-            captureGeometry: CaptureGeometry? = nil
+            captureGeometry: CaptureGeometry? = nil,
+            cameraWarning: String? = nil
         ) {
             self.session = session
             self.screenVideoPath = screenVideoPath
@@ -174,6 +177,7 @@ extension Recorder {
             self.startTime = startTime
             self.endTime = endTime
             self.captureGeometry = captureGeometry
+            self.cameraWarning = cameraWarning
         }
 
         public func dumpMetadata(to url: URL) throws {

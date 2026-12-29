@@ -55,7 +55,7 @@ jobs:
         # To add a suite, append it to the --filter regex.
         run: |
           swift test --parallel \
-            --filter '^EngineKitTests\.(TranscriptTimelineTests|AnimationEngineTests|CanvasLayoutTests|CaptionsManagerTests|DwellDetectorTests|EditorModelTests|LoggingSystemTests|LoudnessTests|MusicPlacementTests|ExportSubtitlesTests|ContainerMigrationTests|ClaudeCodeBackendTests|ProjectClipNamesTests|ProjectThumbnailTests|OverlayEngineTests|TelemetryParserTests|ZoomPlanFilterTests|ZoomPlanGeneratorTests|ZoomSectionControllerTests|ZoomSuggestionEngineTests|VoiceIsolationTests|MediaConverterTests|FrameGrabTests|VideoOverlayWindowTests|RecordingSafetyTests)/'
+            --filter '^EngineKitTests\.(TranscriptTimelineTests|AnimationEngineTests|CanvasLayoutTests|CaptionsManagerTests|DwellDetectorTests|EditorModelTests|LoggingSystemTests|LoudnessTests|MusicPlacementTests|ExportSubtitlesTests|ContainerMigrationTests|ClaudeCodeBackendTests|ProjectClipNamesTests|ProjectThumbnailTests|OverlayEngineTests|TelemetryParserTests|ZoomPlanFilterTests|ZoomPlanGeneratorTests|ZoomSectionControllerTests|ZoomSuggestionEngineTests|VoiceIsolationTests|MediaConverterTests|FrameGrabTests|VideoOverlayWindowTests|RecordingSafetyTests|CameraWriterFailureTests)/'
 
   app-build:
     name: macOS app build (Release, unsigned)

@@ -401,6 +401,11 @@ class RecordingControlViewModel: ObservableObject {
             if let cameraPath = result.cameraVideoPath {
                 LogDebug(.capture, "Camera: \(cameraPath.lastPathComponent)")
             }
+            if let cameraWarning = result.cameraWarning {
+                statusText = "Screen saved, but the camera wasn't recorded correctly"
+                LogWarning(.capture, "Camera track dropped: \(cameraWarning)")
+                presentCameraFailureAlert()
+            }
             if let micPath = result.micAudioPath {
                 LogDebug(.capture, "Mic audio: \(micPath.lastPathComponent)")
             }

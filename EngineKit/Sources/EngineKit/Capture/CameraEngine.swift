@@ -137,11 +137,12 @@ public actor CameraEngine {
 
         // IMPORTANT: AVCaptureVideoDataOutput does NOT retain its delegate.
         // We must keep a strong reference alive for the duration of the session.
+        let writerHealth = CameraWriterHealth()
+        session.setWriterHealth(writerHealth)
         let sampleDelegate = CameraSampleBufferDelegate(
             assetWriterInput: assetWriterInput,
             assetWriter: assetWriter,
-            sessionStartTime: Date(),
-            syncOffsetMs: config.syncOffsetMs
+            health: writerHealth
         )
         session.setSampleBufferDelegate(sampleDelegate)
 
@@ -204,22 +205,37 @@ public actor CameraEngine {
             assetWriterInput.markAsFinished()
         }
 
-        if let assetWriter = session.getAssetWriter(), assetWriter.status == .writing {
-            await assetWriter.finishWriting()
+        let health = session.getWriterHealth()
+        let outputURL = session.getOutputURL()
+        if let assetWriter = session.getAssetWriter() {
+            if assetWriter.status == .writing {
+                await assetWriter.finishWriting()
+            }
+            // The writer must end `.completed` with a non-empty file, otherwise the track is unusable.
+            _ = health.evaluateFinish(status: assetWriter.status, error: assetWriter.error, fileURL: outputURL)
+        } else {
+            health.markFailed("Camera writer was never created")
         }
 
         // Get output path
-        guard let cameraVideoPath = session.getOutputURL() else {
+        guard let outputURL else {
             throw CameraError.recordingNotStarted
+        }
+
+        let failureReason = health.failureReason
+        if failureReason != nil {
+            // Never hand back a broken camera.mov: the screen track must still be saved without it.
+            try? FileManager.default.removeItem(at: outputURL)
         }
 
         let result = RecordingResult(
             session: session,
-            cameraVideoPath: cameraVideoPath,
+            cameraVideoPath: failureReason == nil ? outputURL : nil,
             duration: session.duration,
             syncOffsetMs: config.syncOffsetMs,
             startTime: session.startTime ?? Date(),
-            endTime: Date()
+            endTime: Date(),
+            failureReason: failureReason
         )
 
         currentSession = nil
@@ -317,59 +333,6 @@ public actor CameraEngine {
                 }
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
-        }
-    }
-}
-
-// MARK: - Camera Sample Buffer Delegate
-
-private class CameraSampleBufferDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private let assetWriterInput: AVAssetWriterInput
-    private let assetWriter: AVAssetWriter
-    private let logger = Logger(subsystem: "com.projectstudio.enginekit", category: "CameraCapture")
-    private var frameCount: Int = 0
-    private var firstPresentationTime: CMTime?
-
-    init(assetWriterInput: AVAssetWriterInput, assetWriter: AVAssetWriter, sessionStartTime: Date, syncOffsetMs: Double) {
-        self.assetWriterInput = assetWriterInput
-        self.assetWriter = assetWriter
-    }
-
-    func captureOutput(
-        _ output: AVCaptureOutput,
-        didOutput sampleBuffer: CMSampleBuffer,
-        from connection: AVCaptureConnection
-    ) {
-        guard assetWriter.status == .writing else {
-            return
-        }
-
-        guard assetWriterInput.isReadyForMoreMediaData else {
-            return
-        }
-
-        guard CMSampleBufferDataIsReady(sampleBuffer) else {
-            return
-        }
-
-        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-
-        // Record first frame's timestamp to use as base offset
-        if firstPresentationTime == nil {
-            firstPresentationTime = presentationTime
-            // Re-start session at this timestamp so all frames are relative
-            assetWriter.startSession(atSourceTime: presentationTime)
-            logger.debug("Camera first frame PTS: \(presentationTime.seconds)s")
-        }
-
-        // Append original sample buffer directly — timestamps are already valid
-        // relative to the session start time we just set
-        let success = assetWriterInput.append(sampleBuffer)
-
-        if success {
-            frameCount += 1
-        } else if frameCount < 5 {
-            logger.error("Camera append failed at frame \(self.frameCount), writer status: \(self.assetWriter.status.rawValue), error: \(self.assetWriter.error?.localizedDescription ?? "none")")
         }
     }
 }

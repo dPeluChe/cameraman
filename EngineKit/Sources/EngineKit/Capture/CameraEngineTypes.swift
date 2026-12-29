@@ -79,6 +79,7 @@ extension CameraEngine {
         private var assetWriterInput: AVAssetWriterInput?
         private var outputURL: URL?
         private var sampleBufferDelegate: AnyObject?
+        private var writerHealth = CameraWriterHealth()
 
         internal init(id: UUID = UUID()) {
             self.id = id
@@ -105,6 +106,10 @@ extension CameraEngine {
             self.sampleBufferDelegate = delegate
         }
 
+        internal func setWriterHealth(_ health: CameraWriterHealth) {
+            self.writerHealth = health
+        }
+
         internal func markStarted(at time: Date) {
             self.startTime = time
             self.isRecording = true
@@ -128,6 +133,7 @@ extension CameraEngine {
         internal func getAssetWriter() -> AVAssetWriter? { assetWriter }
         internal func getAssetWriterInput() -> AVAssetWriterInput? { assetWriterInput }
         internal func getOutputURL() -> URL? { outputURL }
+        internal func getWriterHealth() -> CameraWriterHealth { writerHealth }
     }
 
     /// Errors that can occur during camera capture
@@ -183,11 +189,32 @@ extension CameraEngine {
     /// Result of a completed recording
     public struct RecordingResult {
         public let session: RecordingSession
-        public let cameraVideoPath: URL
+        /// nil when the camera writer failed (the broken file is removed); see `failureReason`.
+        public let cameraVideoPath: URL?
         public let duration: TimeInterval
         public let syncOffsetMs: Double
         public let startTime: Date
         public let endTime: Date
+        /// Why the camera track is unusable; nil when it recorded correctly.
+        public let failureReason: String?
+
+        public init(
+            session: RecordingSession,
+            cameraVideoPath: URL?,
+            duration: TimeInterval,
+            syncOffsetMs: Double,
+            startTime: Date,
+            endTime: Date,
+            failureReason: String? = nil
+        ) {
+            self.session = session
+            self.cameraVideoPath = cameraVideoPath
+            self.duration = duration
+            self.syncOffsetMs = syncOffsetMs
+            self.startTime = startTime
+            self.endTime = endTime
+            self.failureReason = failureReason
+        }
     }
 
     /// Available camera device
