@@ -72,6 +72,8 @@ extension CameraEngine {
         public private(set) var startTime: Date?
         public private(set) var duration: TimeInterval = 0
         public private(set) var error: Error?
+        /// Set when the camera stopped by itself (disconnected or runtime error).
+        public private(set) var interruption: CameraInterruption?
 
         private var captureSession: AVCaptureSession?
         private var videoOutput: AVCaptureMovieFileOutput?
@@ -121,6 +123,10 @@ extension CameraEngine {
 
         internal func markStopped() {
             self.isRecording = false
+        }
+
+        internal func setInterruption(_ value: CameraInterruption) {
+            self.interruption = value
         }
 
         internal func setError(_ error: Error) {
@@ -197,6 +203,8 @@ extension CameraEngine {
         public let endTime: Date
         /// Why the camera track is unusable; nil when it recorded correctly.
         public let failureReason: String?
+        /// Set when the camera stopped by itself; the track holds what was recorded until then (if valid).
+        public let interruption: CameraInterruption?
 
         public init(
             session: RecordingSession,
@@ -205,7 +213,8 @@ extension CameraEngine {
             syncOffsetMs: Double,
             startTime: Date,
             endTime: Date,
-            failureReason: String? = nil
+            failureReason: String? = nil,
+            interruption: CameraInterruption? = nil
         ) {
             self.session = session
             self.cameraVideoPath = cameraVideoPath
@@ -214,6 +223,7 @@ extension CameraEngine {
             self.startTime = startTime
             self.endTime = endTime
             self.failureReason = failureReason
+            self.interruption = interruption
         }
     }
 

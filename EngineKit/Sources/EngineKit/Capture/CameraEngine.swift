@@ -16,13 +16,16 @@ public actor CameraEngine {
     /// Shared instance
     public static let shared = CameraEngine()
 
-    private var currentSession: RecordingSession?
-    private var durationTimerTask: Task<Void, Never>?
+    var currentSession: RecordingSession?
+    var durationTimerTask: Task<Void, Never>?
+    var interruptionMonitor: CameraInterruptionMonitor?
+    var interruptionCloseTask: Task<Void, Never>?
     private let permissionManager = PermissionManager.shared
 
     // MARK: - Initialization
 
-    private init() {}
+    // Internal so tests can build isolated engines; production code uses `shared`.
+    init() {}
 
     // MARK: - Public API
 
@@ -172,6 +175,7 @@ public actor CameraEngine {
 
         // Mark session as started
         session.markStarted(at: Date())
+        installInterruptionMonitor(deviceID: device.uniqueID, captureSession: captureSession, session: session)
 
         // Start timer for duration tracking
         startDurationTimer(for: session)
@@ -187,60 +191,25 @@ public actor CameraEngine {
             throw CameraError.recordingNotStarted
         }
 
-        guard session.isRecording else {
+        // An interruption already closed the track; the user's stop only collects it.
+        guard session.isRecording || session.interruption != nil else {
             throw CameraError.recordingNotStarted
         }
 
-        session.markStopped()
+        removeInterruptionMonitor()
         durationTimerTask?.cancel()
         durationTimerTask = nil
 
-        // Stop capture session
-        if let captureSession = session.getCaptureSession() {
-            captureSession.stopRunning()
-        }
-
-        // Finalize writer
-        if let assetWriterInput = session.getAssetWriterInput() {
-            assetWriterInput.markAsFinished()
-        }
-
-        let health = session.getWriterHealth()
-        let outputURL = session.getOutputURL()
-        if let assetWriter = session.getAssetWriter() {
-            if assetWriter.status == .writing {
-                await assetWriter.finishWriting()
-            }
-            // The writer must end `.completed` with a non-empty file, otherwise the track is unusable.
-            _ = health.evaluateFinish(status: assetWriter.status, error: assetWriter.error, fileURL: outputURL)
+        if session.interruption == nil {
+            session.markStopped()
+            await closeWriter(session: session)
         } else {
-            health.markFailed("Camera writer was never created")
+            await interruptionCloseTask?.value
+            interruptionCloseTask = nil
         }
 
-        // Get output path
-        guard let outputURL else {
-            throw CameraError.recordingNotStarted
-        }
-
-        let failureReason = health.failureReason
-        if failureReason != nil {
-            // Never hand back a broken camera.mov: the screen track must still be saved without it.
-            try? FileManager.default.removeItem(at: outputURL)
-        }
-
-        let result = RecordingResult(
-            session: session,
-            cameraVideoPath: failureReason == nil ? outputURL : nil,
-            duration: session.duration,
-            syncOffsetMs: config.syncOffsetMs,
-            startTime: session.startTime ?? Date(),
-            endTime: Date(),
-            failureReason: failureReason
-        )
-
-        currentSession = nil
-
-        return result
+        defer { currentSession = nil }
+        return try Self.makeResult(session: session, config: config)
     }
 
     // MARK: - Private Helpers

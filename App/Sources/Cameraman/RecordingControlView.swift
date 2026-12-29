@@ -289,6 +289,14 @@ struct RecordingControlView: View {
                     .sectionCard(padding: Spacing.md)
             }
 
+            if let notice = viewModel.cameraInterruptionNotice {
+                Label(notice, systemImage: "video.slash.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .sectionCard(padding: Spacing.md)
+            }
+
             HStack(spacing: 16) {
                 Button {
                     Task { await viewModel.pauseResumeRecording() }
