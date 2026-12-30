@@ -12,6 +12,7 @@ Módulos: `EngineKit/` (paquete, sin UI), `App/` (SwiftUI, paquete `Cameraman`),
 - Máximo **400 líneas** por archivo Swift de producción. Antes de cruzarlo, divide por
   responsabilidad en extensiones `Tipo+Tema.swift` (ver `EditorModel+SegmentOps`,
   `PreviewComposition+StaticClips`, `ProjectStore+Merge`).
+  CI lo comprueba con `scripts/check-file-size.sh`, que también puedes correr en local.
 - Un archivo = una responsabilidad. Los tests no cuentan para el límite, pero también
   se dividen por tema.
 - El código de `EngineKit` no usa `@MainActor` ni importa SwiftUI. Excepciones
