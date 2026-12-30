@@ -161,7 +161,7 @@ Quick tips:
 - **Pick a `fix/`, `feat/`, `perf/`, `refactor/`, `docs/` or `chore/` branch prefix.**
 - **Keep PRs focused** — one logical unit of work each.
 - **Engine code is UI-free.** Don't add SwiftUI / AppKit dependencies inside `EngineKit/`.
-- **Files cap at ~400–500 LOC.** Split with extensions when growing.
+- **Production Swift files cap at 400 lines (CI checks it).** Split with extensions when growing.
 - **Write the `why`, not the `what`** in comments and commit bodies.
 
 ---

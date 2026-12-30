@@ -99,7 +99,7 @@ Aplica a `AVAssetWriter`, `AVCaptureSession` y `ScreenCaptureKit` (`Capture/`).
 ## Flujo de trabajo
 
 - Todo cambio va por **PR**; no hay commits directos a `main`.
-- El PR requiere CI en verde en los tres jobs: **EngineKit build + test**,
+- El PR requiere CI en verde en los cuatro jobs: **Swift file size**, **EngineKit build + test**,
   **App package build** (`App/`) y **macOS app build** (`CameramanApp`, Release).
 - Antes de abrir el PR, corre localmente `swift build` y `swift test` en `EngineKit/`
   (y `swift build` en `App/` si tocaste UI).

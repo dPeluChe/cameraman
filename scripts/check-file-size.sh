@@ -14,7 +14,7 @@ while IFS= read -r -d '' file; do
     echo "$file: $lines lines (limit $LIMIT)"
     over=$((over + 1))
   fi
-done < <(git ls-files -z -- '*.swift' ':(exclude,glob)**/Tests/**')
+done < <(git ls-files -z --cached --others --exclude-standard -- '*.swift' ':(exclude,glob)**/Tests/**')
 
 if [ "$checked" -eq 0 ]; then
   echo "No production Swift files found: the check is looking in the wrong place."

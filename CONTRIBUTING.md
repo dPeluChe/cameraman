@@ -66,7 +66,7 @@ swift test --parallel              # parallel
 - **Actors for shared mutable state.** See `CaptureEngine`, `CameraEngine`, `PreviewEngine`, `ThumbnailCache` for the pattern.
 - **Non-destructive editing.** All edits live in `project.json` metadata; source media files are never modified.
 - **Errors carry context.** Use `EngineKitError` with file paths, timestamps, or drift amounts as relevant — distinguish recoverable from fatal.
-- **Files cap at ~400–500 LOC.** Split with extensions (`File+Feature.swift`) when growing.
+- **Production Swift files cap at 400 lines (CI checks it).** Split with extensions (`File+Feature.swift`) when growing.
 - **Don't write multi-line comments to explain what code does.** Comments document the *why* — invariants, non-obvious constraints, or workarounds.
 
 Naming and style follow the standard Swift API design guidelines. We don't use SwiftLint at the moment but we keep the codebase warning-clean.
