@@ -34,6 +34,6 @@ Keep PRs focused: one logical unit of work each.
 - [ ] Branch follows naming conventions (`feat/`, `fix/`, etc.)
 - [ ] Commit messages explain the *why*
 - [ ] No new warnings introduced
-- [ ] Files stay under ~400–500 LOC (split with extensions if needed)
+- [ ] Production Swift files stay within 400 lines, comments and blanks included (CI checks it)
 - [ ] Engine code in `EngineKit/` has no SwiftUI / AppKit imports
 - [ ] If user-visible: `docs/CHANGELOG.md` updated under the next unreleased version

@@ -12,6 +12,7 @@ Módulos: `EngineKit/` (paquete, sin UI), `App/` (SwiftUI, paquete `Cameraman`),
 - Máximo **400 líneas** por archivo Swift de producción. Antes de cruzarlo, divide por
   responsabilidad en extensiones `Tipo+Tema.swift` (ver `EditorModel+SegmentOps`,
   `PreviewComposition+StaticClips`, `ProjectStore+Merge`).
+  CI lo comprueba con `scripts/check-file-size.sh`, que también puedes correr en local.
 - Un archivo = una responsabilidad. Los tests no cuentan para el límite, pero también
   se dividen por tema.
 - El código de `EngineKit` no usa `@MainActor` ni importa SwiftUI. Excepciones
@@ -98,7 +99,7 @@ Aplica a `AVAssetWriter`, `AVCaptureSession` y `ScreenCaptureKit` (`Capture/`).
 ## Flujo de trabajo
 
 - Todo cambio va por **PR**; no hay commits directos a `main`.
-- El PR requiere CI en verde en los tres jobs: **EngineKit build + test**,
+- El PR requiere CI en verde en los cuatro jobs: **Swift file size**, **EngineKit build + test**,
   **App package build** (`App/`) y **macOS app build** (`CameramanApp`, Release).
 - Antes de abrir el PR, corre localmente `swift build` y `swift test` en `EngineKit/`
   (y `swift build` en `App/` si tocaste UI).

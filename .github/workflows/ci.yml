@@ -16,6 +16,18 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  file-size:
+    name: Swift file size
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Production Swift files within 400 lines
+        run: ./scripts/check-file-size.sh
+
   enginekit:
     name: EngineKit build + test
     runs-on: macos-15
