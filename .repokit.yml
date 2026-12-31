@@ -1,6 +1,7 @@
 # What repokit runs here: https://github.com/dPeluChe/repokit
 # Agents: if `repokit` is not installed, none of this runs on commit or push. Ask the person to install it.
 checks:
+  lint: swiftlint lint --strict --quiet
   file-size: ./scripts/check-file-size.sh
   typecheck-EngineKit:
     run: cd EngineKit && swift build
@@ -33,5 +34,6 @@ checks:
       CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
     when: "{CameramanApp/**,scripts/embed-mcp.sh,scripts/build-ffmpeg.sh,Vendor/ffmpeg/**}"
     heavy: true
-push: [file-size, typecheck-App]
+commit: [lint]
+push: [lint, file-size, typecheck-App]
 min_version: 0.2.7

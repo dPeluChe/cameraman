@@ -22,8 +22,6 @@ public actor Recorder {
     private let captureEngine: CaptureEngine
     private let cameraEngine: CameraEngine
     private let permissionManager: PermissionManager
-    
-    /// Telemetry recorder instance
 
     // MARK: - Initialization
 

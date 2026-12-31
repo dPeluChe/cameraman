@@ -224,7 +224,7 @@ public actor CameraEngine {
         for format in device.formats {
             for range in format.videoSupportedFrameRateRanges {
                 if range.maxFrameRate >= Double(frameRate) {
-                    if bestFrameRateRange == nil || range.maxFrameRate > bestFrameRateRange!.maxFrameRate {
+                    if range.maxFrameRate > bestFrameRateRange?.maxFrameRate ?? 0 {
                         bestFormat = format
                         bestFrameRateRange = range
                     }

@@ -226,10 +226,8 @@ final class ProjectEditor: ObservableObject {
 
     // MARK: - Command Pattern (prepared for future migration)
 
-    /// Placeholder for future Command Pattern migration
-    /// Currently using snapshot-based undo for compatibility with EditorModel
-    /// The EditCommand protocol is defined and ready for migration
-    /// TODO: Migrate individual update methods to use commands instead of snapshots
+    // Undo is snapshot-based for compatibility with EditorModel; the EditCommand protocol is ready.
+    // TODO: Migrate individual update methods to use commands instead of snapshots
 
     // MARK: - Internal helpers for extensions
 

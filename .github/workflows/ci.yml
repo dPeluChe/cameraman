@@ -17,7 +17,7 @@ env:
 
 jobs:
   file-size:
-    name: Swift file size
+    name: Swift lint and file size
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -27,6 +27,16 @@ jobs:
 
       - name: Production Swift files within 400 lines
         run: ./scripts/check-file-size.sh
+
+      - name: SwiftLint (rules in .swiftlint.yml)
+        env:
+          VERSION: 0.65.1
+          SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+        run: |
+          curl -fsSL -o /tmp/swiftlint.zip "https://github.com/realm/SwiftLint/releases/download/$VERSION/swiftlint_linux_amd64.zip"
+          echo "$SHA256  /tmp/swiftlint.zip" | sha256sum -c -
+          unzip -q /tmp/swiftlint.zip swiftlint-static -d /tmp
+          /tmp/swiftlint-static lint --strict --quiet
 
   enginekit:
     name: EngineKit build + test

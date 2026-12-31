@@ -120,7 +120,7 @@ final class PreviewPlayerViewModel: ObservableObject {
             projectDirectory.appendingPathComponent($0.screen.path).path
         }
 
-        guard screenSourcePath == nil || FileManager.default.fileExists(atPath: screenSourcePath!) else {
+        guard screenSourcePath.map(FileManager.default.fileExists(atPath:)) ?? true else {
             previewEngine = nil
             avPlayer = nil
             currentFrame = nil

@@ -51,7 +51,7 @@ public actor ProjectLibrary {
         // Apply pagination
         if offset > 0 || limit != nil {
             let start = offset
-            let end = limit != nil ? offset + limit! : projects.count
+            let end = limit.map { offset + $0 } ?? projects.count
             let safeEnd = min(end, projects.count)
             guard start < projects.count else {
                 return []

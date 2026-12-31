@@ -8,6 +8,7 @@
 import Foundation
 import AVFoundation
 import CoreImage
+import CoreImage.CIFilterBuiltins
 import CoreGraphics
 import AppKit
 import UniformTypeIdentifiers
@@ -76,16 +77,16 @@ extension LocalAIProvider {
         // infinite random noise on its own; crop it to the target extent instead
         // of feeding it an input image (setting kCIInputImageKey on it throws
         // NSUnknownKeyException since the filter doesn't declare that input).
-        let noiseGenerator = CIFilter(name: "CIRandomGenerator")!
+        let noiseGenerator = CIFilter.randomGenerator()
         let noise = noiseGenerator.outputImage?.cropped(to: image.extent)
 
         // Apply blur for soft effect
-        let blurFilter = CIFilter(name: "CIGaussianBlur")!
+        let blurFilter = CIFilter.gaussianBlur()
         blurFilter.setValue(noise, forKey: kCIInputImageKey)
         blurFilter.setValue(20.0, forKey: kCIInputRadiusKey)
 
         // Add color based on keywords
-        let colorFilter = CIFilter(name: "CIColorControls")!
+        let colorFilter = CIFilter.colorControls()
         colorFilter.setValue(blurFilter.outputImage, forKey: kCIInputImageKey)
         colorFilter.setValue(keywords.contains("colorful") ? 1.5 : 0.8, forKey: kCIInputSaturationKey)
         colorFilter.setValue(keywords.contains("contrast") ? 1.3 : 1.0, forKey: kCIInputContrastKey)
@@ -97,7 +98,7 @@ extension LocalAIProvider {
     /// Apply gradient style (smooth color transitions)
     func applyGradientStyle(to image: CIImage, keywords: [String]) throws -> CIImage {
         // Create gradient
-        let gradientFilter = CIFilter(name: "CISmoothLinearGradient")!
+        let gradientFilter = CIFilter.smoothLinearGradient()
         var color0 = CIColor(red: 0.1, green: 0.2, blue: 0.4, alpha: 1.0)
         var color1 = CIColor(red: 0.2, green: 0.1, blue: 0.3, alpha: 1.0)
 
@@ -124,7 +125,7 @@ extension LocalAIProvider {
     /// Apply minimal style (simple solid/gradient)
     func applyMinimalStyle(to image: CIImage, keywords: [String]) throws -> CIImage {
         // Create simple gradient
-        let gradientFilter = CIFilter(name: "CISmoothLinearGradient")!
+        let gradientFilter = CIFilter.smoothLinearGradient()
         gradientFilter.setValue(CIColor(red: 0.95, green: 0.95, blue: 0.97, alpha: 1.0), forKey: "inputColor0")
         gradientFilter.setValue(CIColor(red: 0.98, green: 0.98, blue: 0.99, alpha: 1.0), forKey: "inputColor1")
         gradientFilter.setValue(CIVector(cgPoint: CGPoint(x: 0, y: 0)), forKey: "inputPoint0")

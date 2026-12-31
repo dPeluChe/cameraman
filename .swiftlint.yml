@@ -1,0 +1,28 @@
+# Only rules that catch crashes and mistakes; style is not checked. Tests may force unwrap.
+only_rules:
+  - class_delegate_protocol
+  - discarded_notification_center_observer
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - duplicate_imports
+  - duplicated_key_in_dictionary_literal
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - identical_operands
+  - orphaned_doc_comment
+  - unhandled_throwing_task
+  - unowned_variable_capture
+  - unused_closure_parameter
+  - unused_control_flow_label
+  - unused_enumerated
+  - unused_optional_binding
+  - void_function_in_ternary
+included:
+  - App/Sources
+  - CameramanApp
+  - EngineKit/Sources
+  - MCPServer/Sources
+excluded:
+  - "**/.build"
+  - "**/build"

@@ -122,7 +122,7 @@ struct OverlayInteractionLayer: View {
         .position(x: rect.midX, y: rect.midY)
         .onHover { inside in
             if inside {
-                isSelected ? NSCursor.openHand.set() : NSCursor.pointingHand.set()
+                (isSelected ? NSCursor.openHand : NSCursor.pointingHand).set()
             } else {
                 NSCursor.arrow.set()
             }

@@ -74,11 +74,10 @@ extension CrashReporter {
             
             if files.count > maxCrashReports {
                 // Sort by modification date, oldest first
-                let sortedFiles = files.sorted { file1, file2 in
-                    let date1 = try? file1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? Date.distantPast
-                    let date2 = try? file2.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? Date.distantPast
-                    return date1! < date2!
+                func modified(_ file: URL) -> Date {
+                    (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
                 }
+                let sortedFiles = files.sorted { modified($0) < modified($1) }
                 
                 // Delete oldest files
                 let filesToDelete = sortedFiles.prefix(files.count - maxCrashReports)

@@ -145,9 +145,9 @@ private actor AudioSink {
         }
         buffer.frameLength = AVAudioFrameCount(frames)
         data.withUnsafeBytes { raw in
-            let samples = raw.bindMemory(to: Float32.self)
-            channels[0].update(from: samples.baseAddress!, count: frames)
-            channels[1].update(from: samples.baseAddress! + frames, count: frames)
+            guard let samples = raw.bindMemory(to: Float32.self).baseAddress else { return }
+            channels[0].update(from: samples, count: frames)
+            channels[1].update(from: samples + frames, count: frames)
         }
         do {
             try file?.write(from: buffer)

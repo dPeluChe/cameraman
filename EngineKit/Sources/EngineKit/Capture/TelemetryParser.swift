@@ -236,11 +236,8 @@ public actor TelemetryParser {
 
         for click in clicks {
             // Start new window if needed
-            if windowStartTime == nil {
-                windowStartTime = click.timestamp
-                currentWindowClicks.append(click)
-            } else {
-                let timeInWindow = click.timestamp - windowStartTime!
+            if let start = windowStartTime {
+                let timeInWindow = click.timestamp - start
 
                 // Check if click is within the time window
                 if timeInWindow <= config.timeWindowSize {
@@ -250,7 +247,7 @@ public actor TelemetryParser {
                     if currentWindowClicks.count >= config.minClicksPerWindow {
                         let window = createWindow(
                             from: currentWindowClicks,
-                            startTime: windowStartTime!,
+                            startTime: start,
                             windowId: windowIdGenerator
                         )
                         windows.append(window)
@@ -260,6 +257,9 @@ public actor TelemetryParser {
                     windowStartTime = click.timestamp
                     currentWindowClicks = [click]
                 }
+            } else {
+                windowStartTime = click.timestamp
+                currentWindowClicks.append(click)
             }
         }
 

@@ -194,21 +194,21 @@ struct DiagnosticsView: View {
     }
 
     private func issueURL() -> URL {
-        var components = URLComponents(string: "https://github.com/dPeluChe/cameraman/issues/new")!
-        components.queryItems = [
+        var components = URLComponents(string: "https://github.com/dPeluChe/cameraman/issues/new")
+        components?.queryItems = [
             URLQueryItem(name: "title", value: "Bug report — Cameraman \(DiagnosticsService.appVersion)"),
             URLQueryItem(name: "body", value: summary),
         ]
-        return components.url ?? AppLinks.issues
+        return components?.url ?? AppLinks.issues
     }
 
     private func emailURL() -> URL {
-        var components = URLComponents(string: "mailto:support@dpeluche.dev")!
-        components.queryItems = [
+        var components = URLComponents(string: "mailto:support@dpeluche.dev")
+        components?.queryItems = [
             URLQueryItem(name: "subject", value: "Cameraman bug report — \(DiagnosticsService.appVersion)"),
             URLQueryItem(name: "body", value: summary),
         ]
-        return components.url ?? AppLinks.contact
+        return components?.url ?? AppLinks.contact
     }
 }
 

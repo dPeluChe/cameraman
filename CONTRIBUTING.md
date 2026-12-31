@@ -69,7 +69,7 @@ swift test --parallel              # parallel
 - **Production Swift files cap at 400 lines (CI checks it).** Split with extensions (`File+Feature.swift`) when growing.
 - **Don't write multi-line comments to explain what code does.** Comments document the *why* — invariants, non-obvious constraints, or workarounds.
 
-Naming and style follow the standard Swift API design guidelines. We don't use SwiftLint at the moment but we keep the codebase warning-clean.
+Naming and style follow the standard Swift API design guidelines. SwiftLint checks only what crashes or is a mistake, not style (`brew install swiftlint`, `swiftlint lint --strict`, rules in `.swiftlint.yml`; CI runs it). Keep the codebase warning-clean.
 
 ## Submitting changes
 
