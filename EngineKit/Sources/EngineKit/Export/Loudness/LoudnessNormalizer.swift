@@ -126,7 +126,8 @@ public enum LoudnessNormalizer {
         guard length >= MemoryLayout<Float>.size else { return [] }
         var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
         let status = chunk.withUnsafeMutableBytes {
-            CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!)
+            guard let destination = $0.baseAddress else { return kCMBlockBufferBadPointerParameterErr }
+            return CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: destination)
         }
         guard status == kCMBlockBufferNoErr else { throw ExportError.exportFailed("Could not read the sound (\(status))") }
         return chunk

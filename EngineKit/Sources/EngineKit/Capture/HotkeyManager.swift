@@ -343,7 +343,7 @@ public class HotkeyManager {
 
         let observer = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
 
-        let status = InstallEventHandler(GetApplicationEventTarget(), { (nextHandler, theEvent, userData) -> OSStatus in
+        let status = InstallEventHandler(GetApplicationEventTarget(), { (_, theEvent, userData) -> OSStatus in
             guard let userData = userData else {
                 return OSStatus(eventNotHandledErr)
             }

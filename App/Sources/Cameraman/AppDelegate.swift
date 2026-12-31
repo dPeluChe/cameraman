@@ -14,6 +14,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusBarMenu: StatusBarMenu?
     var professionalMenuBar: ProfessionalMenuBarManager?
     var hotkeyManager: HotkeyManager?
+    private var menuObservers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -72,49 +73,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupNotifications() {
         // Register notification observers for menu bar actions
-        NotificationCenter.default.addObserver(forName: .startRecording, object: nil, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
-            Task { @MainActor in
-                self.handleHotkeyAction(.startRecording)
+        let hotkeyActions: [(Notification.Name, HotkeyManager.Action)] = [
+            (.startRecording, .startRecording),
+            (.stopRecording, .stopRecording),
+            (.pauseResumeRecording, .pauseResumeRecording),
+            (.toggleCamera, .toggleCamera),
+            (.toggleMicrophone, .toggleMicrophone),
+        ]
+        for (name, action) in hotkeyActions {
+            observe(name) { delegate in
+                Task { @MainActor in delegate.handleHotkeyAction(action) }
             }
         }
+        // System audio has no hotkey action for now.
+        observe(.toggleSystemAudio) { $0.handleSystemAudioToggle() }
+        observe(.showRecordingControls) { $0.showRecordingControls() }
+    }
 
-        NotificationCenter.default.addObserver(forName: .stopRecording, object: nil, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
-            Task { @MainActor in
-                self.handleHotkeyAction(.stopRecording)
-            }
-        }
-
-        NotificationCenter.default.addObserver(forName: .pauseResumeRecording, object: nil, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
-            Task { @MainActor in
-                self.handleHotkeyAction(.pauseResumeRecording)
-            }
-        }
-
-        NotificationCenter.default.addObserver(forName: .toggleCamera, object: nil, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
-            Task { @MainActor in
-                self.handleHotkeyAction(.toggleCamera)
-            }
-        }
-
-        NotificationCenter.default.addObserver(forName: .toggleMicrophone, object: nil, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
-            Task { @MainActor in
-                self.handleHotkeyAction(.toggleMicrophone)
-            }
-        }
-
-        NotificationCenter.default.addObserver(forName: .toggleSystemAudio, object: nil, queue: .main) { [weak self] _ in
-            // Handle system audio toggle (no hotkey action for now)
-            self?.handleSystemAudioToggle()
-        }
-
-        NotificationCenter.default.addObserver(forName: .showRecordingControls, object: nil, queue: .main) { [weak self] _ in
-            self?.showRecordingControls()
-        }
+    private func observe(_ name: Notification.Name, perform: @escaping (AppDelegate) -> Void) {
+        menuObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            if let self { perform(self) }
+        })
     }
 
     private func handleSystemAudioToggle() {

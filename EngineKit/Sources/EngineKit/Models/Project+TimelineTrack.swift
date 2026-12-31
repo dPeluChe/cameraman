@@ -266,7 +266,7 @@ extension Project.TrackType {
 extension Project.TimelineTrack {
     /// Deterministic ID for the primary recording track.
     /// Ensures Equatable consistency when constructing from segments.
-    public static let primaryTrackId = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    public static let primaryTrackId = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 }
 
 // MARK: - TimelineTrack Helpers

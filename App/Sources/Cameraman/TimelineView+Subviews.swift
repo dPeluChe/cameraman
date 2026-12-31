@@ -292,7 +292,7 @@ struct ZoomCurveOverlay: View {
 
     var body: some View {
         if keyframes.isEmpty { EmptyView() } else {
-            Canvas { context, size in
+            Canvas { context, _ in
                 let baseY = height - bottomPadding
                 let topY = baseY - curveHeight
                 let yRange = baseY - topY

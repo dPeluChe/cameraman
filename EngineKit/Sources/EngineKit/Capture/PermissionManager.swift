@@ -95,7 +95,7 @@ public actor PermissionManager {
     /// - Returns: Permission status after requesting
     public func requestMicrophonePermission() async -> PermissionStatus {
         await withCheckedContinuation { continuation in
-            AVCaptureDevice.requestAccess(for: .audio) { granted in
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
                 continuation.resume()
             }
         }
@@ -138,7 +138,7 @@ public actor PermissionManager {
     /// - Returns: Permission status after requesting
     public func requestCameraPermission() async -> PermissionStatus {
         await withCheckedContinuation { continuation in
-            AVCaptureDevice.requestAccess(for: .video) { granted in
+            AVCaptureDevice.requestAccess(for: .video) { _ in
                 continuation.resume()
             }
         }

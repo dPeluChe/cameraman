@@ -141,7 +141,7 @@ extension EditorModel {
         }
 
         ensurePrimaryTrack()
-        let trackIndex = primaryTrackIndex!
+        guard let trackIndex = primaryTrackIndex else { return .failure(.trackNotFound("primary")) }
         appendAndSortClip(newClip, trackIndex: trackIndex)
         recalculateTimelineDuration()
 

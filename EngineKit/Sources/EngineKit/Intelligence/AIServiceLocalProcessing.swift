@@ -170,8 +170,7 @@ extension AIService {
         }
 
         // Handle remaining segments
-        if !currentChapterSegments.isEmpty {
-            let lastSegment = currentChapterSegments.last!
+        if let lastSegment = currentChapterSegments.last {
             let chapter = createChapterFromSegments(
                 segments: currentChapterSegments,
                 startTime: chapterStartTime,

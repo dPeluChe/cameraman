@@ -8,6 +8,7 @@
 import Foundation
 import AVFoundation
 import CoreImage
+import CoreImage.CIFilterBuiltins
 import CoreGraphics
 import AppKit
 import UniformTypeIdentifiers
@@ -31,7 +32,7 @@ public actor LocalAIProvider: AIProvider {
     public init() {
         // Create CIContext for image processing
         self.ciContext = CIContext(options: [
-            .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+            .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
             .useSoftwareRenderer: false // Use GPU when available
         ])
     }
@@ -306,7 +307,7 @@ public actor LocalAIProvider: AIProvider {
 
         // Use a shared CIContext for this nonisolated method
         let context = CIContext(options: [
-            .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!
+            .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
         ])
 
         let ciImage = CIImage(cvPixelBuffer: imageBuffer)
@@ -314,12 +315,12 @@ public actor LocalAIProvider: AIProvider {
 
         // Apply filter based on name
         if filterName == "CISepiaTone" {
-            let filter = CIFilter(name: "CISepiaTone")!
+            let filter = CIFilter.sepiaTone()
             filter.setValue(ciImage, forKey: kCIInputImageKey)
             filter.setValue(Float(strength), forKey: kCIInputIntensityKey)
             outputImage = filter.outputImage ?? ciImage
         } else if filterName == "CIVignette" {
-            let filter = CIFilter(name: "CIVignette")!
+            let filter = CIFilter.vignette()
             filter.setValue(ciImage, forKey: kCIInputImageKey)
             filter.setValue(Float(strength), forKey: kCIInputIntensityKey)
             filter.setValue(Float(strength * 2.0), forKey: kCIInputRadiusKey)

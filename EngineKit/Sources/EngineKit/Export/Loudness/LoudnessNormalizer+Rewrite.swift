@@ -102,7 +102,8 @@ extension LoudnessNormalizer {
             offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
         guard status == kCMBlockBufferNoErr, let block else { throw ExportError.exportFailed("Audio block (\(status))") }
         status = chunk.withUnsafeBytes {
-            CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes)
+            guard let source = $0.baseAddress else { return kCMBlockBufferBadPointerParameterErr }
+            return CMBlockBufferReplaceDataBytes(with: source, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes)
         }
         guard status == kCMBlockBufferNoErr else { throw ExportError.exportFailed("Audio copy (\(status))") }
         var buffer: CMSampleBuffer?
