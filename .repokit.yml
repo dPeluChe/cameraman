@@ -1,0 +1,29 @@
+# What repokit runs here: https://github.com/dPeluChe/repokit
+# Agents: if `repokit` is not installed, none of this runs on commit or push. Ask the person to install it.
+checks:
+  file-size: ./scripts/check-file-size.sh
+  typecheck-EngineKit:
+    run: cd EngineKit && swift build
+    when: EngineKit/**
+    heavy: true
+  typecheck-MCPServer:
+    run: cd MCPServer && swift build
+    when: "{MCPServer,EngineKit}/**"
+    heavy: true
+  typecheck-App:
+    run: cd App && swift build
+    when: "{App,MCPServer,EngineKit}/**"
+    heavy: true
+  # Only the suites CI runs, read from ci.yml: others need a camera or already fail on main (docs/TASK_TODO.md).
+  test-EngineKit:
+    run: |
+      suites=$(sed -n "s/.*--filter '\(.*\)'.*/\1/p" .github/workflows/ci.yml)
+      cd EngineKit && swift test --parallel --filter "${suites:?no --filter in ci.yml}"
+    when: "{EngineKit/**,.github/workflows/ci.yml}"
+    heavy: true
+  test-MCPServer:
+    run: cd MCPServer && swift test
+    when: "{MCPServer,EngineKit}/**"
+    heavy: true
+push: [file-size, typecheck-App]
+min_version: 0.2.7
